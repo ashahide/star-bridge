@@ -45,7 +45,7 @@ func TestSplitAndTokenize(t *testing.T) {
 
 func TestLookupIsRoleScoped(t *testing.T) {
 	eng := newTest(game.Engineering)
-	for in, want := range map[string]string{"wait": "wait", "w": "wait", "rea": "reactor", "rad": "radiators", "exit": "quit"} {
+	for in, want := range map[string]string{"execute": "execute", "x": "execute", "exe": "execute", "rea": "reactor", "rad": "radiators", "exit": "quit"} {
 		c, err := eng.Lookup(in)
 		if err != nil || c.Name != want {
 			t.Errorf("ENG Lookup(%q) = %v, %v; want %s", in, c, err, want)
@@ -58,7 +58,7 @@ func TestLookupIsRoleScoped(t *testing.T) {
 	if cs == nil || ce == nil || cs.Order.Role != game.Sensors || ce.Order.Role != game.EW {
 		t.Fatal("analyze should resolve per role")
 	}
-	if _, err := eng.Lookup("wiat"); err == nil || !strings.Contains(err.Error(), `"wait"`) {
+	if _, err := eng.Lookup("exectue"); err == nil || !strings.Contains(err.Error(), `"execute"`) {
 		t.Errorf("expected did-you-mean, got %v", err)
 	}
 }
@@ -92,11 +92,11 @@ func TestStationOrdersRun(t *testing.T) {
 	if !strings.Contains(out, "queued") {
 		t.Fatalf("expected queueing, got %q", out)
 	}
-	eng.Exec("wait")
+	eng.Exec("x -n 1")
 	if g.Status(game.Engineering).Current == nil || g.Status(game.Engineering).Current.Def.Verb != "radiators" {
 		t.Fatal("queued radiators order should have started")
 	}
-	eng.Exec("wait 2")
+	eng.Exec("execute -n 2")
 	if g.Ship.RadiatorsDeployed {
 		t.Fatal("radiators should be stowed after the 2-tick order")
 	}
@@ -118,7 +118,7 @@ func TestCaptainRelayCostsATick(t *testing.T) {
 	if st := g.Status(game.Captain); st.Current == nil || !strings.Contains(st.Current.String(), "@eng reactor 70") {
 		t.Fatalf("captain should be relaying, got %+v", st.Current)
 	}
-	capt.Exec("wait")
+	capt.Exec("execute -n 1")
 	if g.Ship.ReactorSet != 0.7 {
 		t.Fatalf("after one tick ENG should have the order: set=%v", g.Ship.ReactorSet)
 	}
@@ -148,30 +148,37 @@ func TestQueriesAndBriefings(t *testing.T) {
 		t.Errorf("bad topic should list topics, got %q", e)
 	}
 	capt.Exec("ask eng ticks reactor=90")
-	out := text(capt.Exec("wait"))
+	out := text(capt.Exec("execute -n 1"))
 	if !strings.Contains(out, "ENG: At 90% reactor") {
 		t.Errorf("expected engineering's answer after a tick, got %q", out)
 	}
 	capt.Exec("briefing helm")
-	out = text(capt.Exec("wait 2"))
+	out = text(capt.Exec("exec 2"))
 	if !strings.Contains(out, "HELM: Heading") || !strings.Contains(out, "Recommend") {
 		t.Errorf("briefing missing, got %q", out)
 	}
 }
 
-func TestWaitNextAndClock(t *testing.T) {
+func TestExecuteAndClock(t *testing.T) {
 	s := newTest(game.Sensors)
-	s.Exec("wait; wait 3")
+	s.Exec("execute -n 1; x 2; exec --steps=1")
 	if s.Game.Tick != 4 {
 		t.Fatalf("tick = %d, want 4", s.Game.Tick)
 	}
-	if e := firstError(s.Exec("wait 0")); e == "" || s.Game.Tick != 4 {
-		t.Fatal("wait 0 should be rejected without advancing")
+	for _, bad := range []string{"execute -n 0", "execute -n", "execute --steps=99", "x soon"} {
+		if e := firstError(s.Exec(bad)); e == "" || s.Game.Tick != 4 {
+			t.Fatalf("%q should be rejected without advancing", bad)
+		}
 	}
 	s.Exec("analyze")
-	out := text(s.Exec("next"))
+	out := text(s.Exec("execute"))
 	if !strings.Contains(out, "free") && !strings.Contains(out, "warning") {
-		t.Errorf("next should stop when Sensors is free: %q", out)
+		t.Errorf("execute should stop when Sensors is free: %q", out)
+	}
+	for _, gone := range []string{"wait", "next"} {
+		if e := firstError(s.Exec(gone)); !strings.Contains(e, "execute") {
+			t.Errorf("%q should point at execute, got %q", gone, e)
+		}
 	}
 }
 
@@ -185,7 +192,7 @@ func TestAliasesAndCancel(t *testing.T) {
 	if s.Game.Ship.ReactorSet != 0.3 {
 		t.Fatal("alias did not run")
 	}
-	if e := firstError(s.Exec("alias wait = reactor 10")); !strings.Contains(e, "already a command") {
+	if e := firstError(s.Exec("alias exec = reactor 10")); !strings.Contains(e, "already a command") {
 		t.Errorf("aliasing a command should fail, got %q", e)
 	}
 	out := text(s.Exec("cancel all"))

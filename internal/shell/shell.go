@@ -175,7 +175,15 @@ func (s *Shell) Lookup(word string) (*Command, error) { return s.lookupFor(word,
 
 // notFound explains why word is not available to r (design §7.6): it belongs
 // to another station, or it does not exist (with a suggestion).
+// renamed maps retired command names to their replacements.
+var renamed = map[string]string{
+	"wait": "execute -n N", "w": "execute -n N", "next": "execute", "n": "execute",
+}
+
 func (s *Shell) notFound(word string, r game.Role) error {
+	if to, ok := renamed[word]; ok {
+		return fmt.Errorf("'%s' is now '%s' (x for short): execute runs until something happens, execute -n N runs N ticks", word, to)
+	}
 	var owners []*Command
 	for _, c := range s.cmds {
 		if slices.Contains(c.names(), word) {

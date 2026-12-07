@@ -39,10 +39,8 @@ func registerGlobals(s *Shell) {
 	s.Register(&Command{Name: "history", Usage: "history", Summary: "Commands you have entered", Run: cmdHistory})
 	s.Register(&Command{Name: "queue", Usage: "queue", Summary: "Your current order and queue (captain: every station)", Run: cmdQueue})
 	s.Register(&Command{Name: "cancel", Usage: "cancel [all]", Summary: "Cancel your current order (all: and the queue)", Run: cmdCancel})
-	s.Register(&Command{Name: "wait", Aliases: []string{"w"}, Usage: fmt.Sprintf("wait [ticks 1-%d]", maxWait),
-		Summary: "Advance the clock (1 tick = 10 s)", Run: cmdWait})
-	s.Register(&Command{Name: "next", Aliases: []string{"n"}, Usage: "next [--max=N]",
-		Summary: "Advance until a station is free, a warning, or N ticks (default 10)", Run: cmdNext})
+	s.Register(&Command{Name: "execute", Aliases: []string{"exec", "x"}, Usage: fmt.Sprintf("execute [-n 1-%d]", maxWait),
+		Summary: "Run the clock: until something needs you (max 10 ticks), or exactly N ticks with -n N", Run: cmdExecute})
 	s.Register(&Command{Name: "alias", Usage: "alias [name = commands]", Summary: "Define or list command macros", Run: cmdAlias})
 	s.Register(&Command{Name: "unalias", Usage: "unalias <name>", Summary: "Remove a macro", Run: cmdUnalias})
 	s.Register(&Command{Name: "brief", Usage: "brief", Summary: "Re-read the mission briefing", Run: func(c *Context) error {
@@ -309,38 +307,45 @@ func cmdCancel(c *Context) error {
 	return nil
 }
 
-func cmdWait(c *Context) error {
-	n := 1
-	if len(c.Args) > 0 {
-		v, err := strconv.Atoi(c.Args[0])
-		if err != nil || v < 1 || v > maxWait {
-			return fmt.Errorf("wait: ticks must be a whole number from 1 to %d", maxWait)
+// cmdExecute is the only command that moves time.
+//
+//	execute            until a station is free, a warning, or 10 ticks
+//	execute -n N       exactly N ticks (also: execute N, --steps=N)
+func cmdExecute(c *Context) error {
+	usage := fmt.Errorf("usage: execute [-n 1-%d]", maxWait)
+	steps := 0
+	for i := 0; i < len(c.Args); i++ {
+		a, v := c.Args[i], ""
+		switch {
+		case a == "-n" || a == "--steps":
+			if i+1 >= len(c.Args) {
+				return usage
+			}
+			i++
+			v = c.Args[i]
+		case strings.HasPrefix(a, "--steps="):
+			v = strings.TrimPrefix(a, "--steps=")
+		case strings.HasPrefix(a, "-n") && len(a) > 2:
+			v = a[2:]
+		default:
+			v = a
 		}
-		n = v
-	}
-	if c.Game.Over() {
-		return fmt.Errorf("the mission is over")
-	}
-	done := c.Game.Advance(n)
-	c.Print("── %d tick(s) pass (%d s). T+%03d ──", done, done*game.TickSeconds, c.Game.Tick)
-	return nil
-}
-
-func cmdNext(c *Context) error {
-	limit := 10
-	for _, a := range c.Args {
-		v, ok := strings.CutPrefix(a, "--max=")
 		n, err := strconv.Atoi(v)
-		if !ok || err != nil || n < 1 || n > maxWait {
-			return fmt.Errorf("usage: next [--max=1-%d]", maxWait)
+		if err != nil || n < 1 || n > maxWait {
+			return usage
 		}
-		limit = n
+		steps = n
 	}
 	if c.Game.Over() {
 		return fmt.Errorf("the mission is over")
 	}
-	done, why := c.Game.AdvanceUntilEvent(limit)
-	c.Print("── %d tick(s) pass: %s. T+%03d ──", done, why, c.Game.Tick)
+	if steps > 0 {
+		done := c.Game.Advance(steps)
+		c.Print("── executed %d tick(s) (%d s). T+%03d ──", done, done*game.TickSeconds, c.Game.Tick)
+		return nil
+	}
+	done, why := c.Game.AdvanceUntilEvent(10)
+	c.Print("── executed %d tick(s): %s. T+%03d ──", done, why, c.Game.Tick)
 	return nil
 }
 

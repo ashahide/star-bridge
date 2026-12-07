@@ -27,17 +27,17 @@ starbridge --seed 4417     # replay a specific scenario seed
 starbridge --version
 ```
 
-At the prompt, type `help`. Commands can be abbreviated (`w` = `wait`), chained with `;`, and completed with Tab. Time only advances when you `wait`.
+At the prompt, type `help`. Commands can be abbreviated (`rad dep` = `radiators deploy`), chained with `;`, and completed with Tab. Time only advances when you `execute` (`x`): bare, it runs until something needs you; `execute -n 5` runs exactly 5 ticks.
 
 ```
-CAPT T+000> next
-── 3 tick(s) pass: warning from SENS. T+003 ──
+CAPT T+000 ⟫ execute
+── executed 3 tick(s): warning from SENS. T+003 ──
 T+003 SENS: new contact C1, bearing 037, 283 km (±4.0 km).
-CAPT T+003> @sens active on; @sens handoff
+CAPT T+003 ⟫ @sens active on; @sens handoff
 CAPT: @sens active on, 1 tick.
 CAPT: @sens handoff queued (position 1, behind @sens active on).
-CAPT T+003> ask eng ticks-to-critical reactor=90
-CAPT T+003> @tac fire 2 ?
+CAPT T+003 ⟫ ask eng ticks-to-critical reactor=90
+CAPT T+003 ⟫ @tac fire 2 ?
 fire 2: 1 tick (captain relays) + 1 tick at TAC
   would be refused now: weapons are on HOLD (captain: roe free)
 ```

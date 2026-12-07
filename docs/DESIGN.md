@@ -310,7 +310,7 @@ The game is played by **typing commands** into a shell-like prompt, the way you 
 
 - **One shell, one grammar, everywhere.** A small set of **global commands** works at every station. Each **role adds its own command set**, and the role you are playing defines exactly what you can do.
 - **Your role is your permission set.** Typing a command that belongs to another station doesn't fail silently. It tells you who owns it and how to get it done (e.g. as captain, order that officer).
-- **Typing never advances time; only time commands do.** You can read, query panels, plan and check costs freely. The clock moves only with `wait` / `next`. Orders that take ticks (including the captain's own queries) start immediately but only progress when time advances (D10).
+- **Typing never advances time; only time commands do.** You can read, query panels, plan and check costs freely. The clock moves only with `execute`. Orders that take ticks (including the captain's own queries) start immediately but only progress when time advances (D10).
 - **Every order shows its cost before it runs.** Durations, power and heat effects are previewable, so decisions are informed.
 - **Commands are the single source of action.** Shell commands, officer doctrine, and (later) network players all produce the same `Order` objects (§8). The shell is a thin, testable layer.
 
@@ -369,8 +369,7 @@ line      := command { ";" command }           # queue several commands in order
 | `log [station] [--level=warn] [-n N]` | free | Filter the event log |
 | `history` | free | Command history (also ↑/↓ at the prompt) |
 | `queue` / `cancel [all]` | free | Inspect or clear your order queue / current order |
-| `wait [N]` | advances N ticks (default 1) | Advance the clock |
-| `next [--max=N]` | advances until an event | Stop when a station becomes free, a warning fires, or N ticks pass |
+| `execute [-n N]` (alias `x`) | advances time | The only time command. Bare: run until a station becomes free, a warning fires, or 10 ticks pass. `-n N`: run exactly N ticks (max 30) |
 | `alias`, `unalias` | free | Command macros |
 | `brief` | free | Re-read the scenario briefing and objectives |
 | `clear` | free | Clear output |
@@ -421,7 +420,7 @@ Errors are themselves in-world. They teach the ship's chain of command and data 
 - Tab completion for verbs, stations, enum values, panels, and `ask` topics; ↑/↓ history; `!!` repeats the last command.
 - Ghost-text hints with argument ranges and cost while typing.
 - `--json` flag on views (for scripting, testing, and future tooling).
-- Optional **hotkeys** for the most common time commands (`wait`, `next`) so turns stay quick; everything is still reachable by typing.
+- Optional **hotkeys** for the most common time command (`execute`, alias `x`) so turns stay quick; everything is still reachable by typing.
 - Scriptable: a scenario can be replayed headlessly from a seed plus a file of commands (`starbridge --seed 4417 --script run.txt`), used for tests and balance runs.
 
 ### 7.8 Widgets
@@ -499,7 +498,7 @@ docs/                  this document, model notes, scenario authoring guide
 | D7 | Reports are honest: they carry real uncertainty, but officers never misreport | 2026-12-06 |
 | D8 | 2D simulation with mild orbital mechanics: bodies on rails, point-mass gravity, orbital elements, line-of-sight occlusion | 2026-12-06 |
 | D9 | Plain win/loss outcomes for now; no scoring | 2026-12-06 |
-| D10 | The clock only advances on explicit time commands (`wait`, `next`), even while the captain is busy | 2026-12-06 |
+| D10 | The clock only advances on the explicit time command (`execute`), even while the captain is busy | 2026-12-06 |
 | D11 | Each station (and the captain) has an order queue of up to 3 orders | 2026-12-06 |
 | D12 | The simulation is fully discretized: one explicit update rule per quantity per tick (Δt = 10 s). No ODE integration and no substeps | 2026-12-06 |
 | D13 | Order timing: settings and toggles (throttle, reactor, jam, alert, fire, decoy, …) take effect when the order **starts**, and the station stays busy for the duration. Physical work (radiators, repairs, FC lock, hand-off, analysis, reactor restart) takes effect when it **completes**. Captain relays deliver the order at the end of the captain's tick | 2026-12-06 |

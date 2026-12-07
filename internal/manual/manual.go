@@ -138,7 +138,8 @@ You are on the bridge of a frigate. Time stands still until you move it.
 
 1. Type  help  to see what your role can do.
    Type  help eng  (or helm, tac, sens, ew) for everything one station can do.
-2. Type  next  to let time run until something happens.
+2. Type  execute  (or just  x ) to run time until something happens,
+   or  execute -n 5  to run exactly 5 ticks.
 3. As captain, give orders through your officers:
      @sens active on        turn on active radar
      @sens handoff          give Tactical the contact's track
@@ -156,9 +157,9 @@ Every order costs ticks. The whole game is about spending them well.`
 const timeText = `
 TICKS
 Time moves in ticks of 10 seconds. Nothing happens until you type
-wait  (one tick, or  wait N ) or  next  (run until a station becomes free,
-a warning is raised, or 10 ticks pass). Typing, reading and previewing
-are always free.
+execute  (alias  x ): it runs until a station becomes free, a warning is
+raised, or 10 ticks pass.  execute -n N  runs exactly N ticks (max 30).
+Typing, reading and previewing are always free.
 
 ORDERS TAKE TIME
 Every order has a duration. Crew work (a repair, a scan, an analysis) is
@@ -327,6 +328,7 @@ USEFUL GLOBALS
   help [station|command]   what you can do
   status / show <panel>    your dashboard / a console panel
   log [station] [--level=warning] [-n N]
+  execute [-n N]           run the clock (x for short)
   queue, cancel [all], history, brief, clear
   alias name = commands    e.g. alias dark = @eng radiators stow; @ew emcon on
   manual [chapter]         this manual

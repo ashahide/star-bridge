@@ -46,7 +46,7 @@ func New(g *game.Game) *Model {
 		m.println(shell.Info, l)
 	}
 	m.println(shell.Info, "Type 'help' for commands, 'manual' for the manual, Esc for the menu.")
-	m.println(shell.Info, "Time only moves when you 'wait' or 'next'.")
+	m.println(shell.Info, "Time only moves when you 'execute' (until something happens) or 'execute -n N' (N ticks).")
 	for _, e := range g.DrainLog() {
 		m.output = append(m.output, shell.Line{Kind: shell.Event, Level: e.Level, Text: fmt.Sprintf("T+%03d %s", e.Tick, e.Text)})
 	}

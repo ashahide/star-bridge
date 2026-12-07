@@ -53,11 +53,11 @@ func typeLine(m *Model, s string) {
 func TestViewFitsTerminal(t *testing.T) {
 	m := New(game.New(game.Captain, 1))
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 32})
-	typeLine(m, "wait 2")
+	typeLine(m, "execute -n 2")
 	typeLine(m, "help")
 
 	if m.game.Tick != 2 {
-		t.Fatalf("tick = %d after typing 'wait 2'", m.game.Tick)
+		t.Fatalf("tick = %d after typing 'execute -n 2'", m.game.Tick)
 	}
 	content := m.View().Content
 	lines := strings.Split(content, "\n")

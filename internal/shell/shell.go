@@ -48,7 +48,10 @@ type Context struct {
 	Shell *Shell
 	Cmd   *Command
 	Args  []string
-	res   *Result
+	// InPane is set when the command is rendering into a pane.
+	InPane bool
+	Rows   int // pane height, when InPane (0: unknown)
+	res    *Result
 }
 
 // Print adds an info line.
@@ -69,6 +72,8 @@ type Command struct {
 	Run   func(c *Context) error
 	// Complete returns candidates for argument i given the words so far.
 	Complete func(s *Shell, words []string, i int) []string
+	// View marks read-only commands that can run in a pane.
+	View bool
 }
 
 // Global reports whether every role may use the command.
@@ -91,7 +96,9 @@ type Shell struct {
 	Game    *game.Game
 	History []string
 	Aliases map[string]string
-	cmds    []*Command
+	// Panes hold the command each pane runs ("" = closed).
+	Panes [MaxPanes]string
+	cmds  []*Command
 }
 
 // New creates a shell for g with global and station commands registered.

@@ -336,7 +336,7 @@ The game is played by **typing commands** into a shell-like prompt, the way you 
 ```
 
 - **Header:** ship, scenario, mission clock, alert, ROE.
-- **Dashboard:** the default summary for your role. For the captain that is the report board; for a station it is a compact version of its console (§4.2–4.6). You can replace or rearrange it with `pin` / `unpin`.
+- **Dashboard:** the default summary for your role. For the captain that is the report board; for a station it is a compact version of its console (§4.2–4.6). Add more views beside it with `pane` (§7.4).
 - **Output:** scrollback of command results, officer replies, and events (filterable with `log`).
 - **Prompt:** `ROLE T+NNN>`. As you type, inline hints show the argument grammar, valid values, and the **cost** of the command.
 
@@ -363,7 +363,7 @@ line      := command { ";" command }           # queue several commands in order
 | `whoami` | free | Your role, authority, and current busy/queue state |
 | `status` | free | Your role's summary (for captain: the report board as of last reports) |
 | `show <panel>` | free | Print a panel from **your role's** knowledge into the output (e.g. `show plot`, `show power`) |
-| `pin <panel>` / `unpin <panel>` | free | Keep a panel on the dashboard |
+| `pane <1-4> <view>` / `pane <n> close` | free | Pin a read-only view (`show`, `status`, `log`, `queue`, `doctrine`, `whoami`) to a numbered pane inside the bridge screen; it re-renders every tick. Panes sit beside the log on wide consoles (≥120 columns) and in a row above it otherwise |
 | `manual [chapter]` | free | Full-screen ship's manual: how to play, every station (generated from the order catalogue), the physics |
 | `menu` (or Esc) | free | Pause menu: resume, new game, manual, quit |
 | `log [station] [--level=warn] [-n N]` | free | Filter the event log |

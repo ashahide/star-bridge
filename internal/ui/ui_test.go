@@ -166,3 +166,22 @@ func TestManualChapters(t *testing.T) {
 		press(r, "t", "down")
 	}
 }
+
+func TestPanesFit(t *testing.T) {
+	for _, sz := range [][2]int{{100, 32}, {160, 45}, {70, 20}} {
+		m := New(game.New(game.Captain, 4417))
+		m.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
+		for _, c := range []string{"pane 1 show map", "pane 2 show crew", "pane 3 log", "pane 4 status", "execute -n 5"} {
+			typeLine(m, c)
+		}
+		lines := strings.Split(m.View().Content, "\n")
+		if len(lines) != sz[1] {
+			t.Errorf("%v: %d lines", sz, len(lines))
+		}
+		for i, l := range lines {
+			if w := lipgloss.Width(l); w > sz[0] {
+				t.Errorf("%v: line %d is %d wide", sz, i, w)
+			}
+		}
+	}
+}

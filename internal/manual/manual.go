@@ -203,6 +203,8 @@ You are on the bridge of a frigate. Time stands still until you move it.
 5. Append ? to any command to see what it would cost without doing it:
      @tac fire 2 ?
 
+6. Pin views that update every tick:  pane 1 show map ,  pane 2 show crew .
+
 Press Esc (or type  menu ) for the menu, and  manual <chapter>  to jump here.
 Every order costs ticks. The whole game is about spending them well.`
 
@@ -254,7 +256,7 @@ EVERYTHING COSTS YOUR TIME
   alert, roe, authorize   ship-wide decisions (1 tick each)
 
 You have a queue too: "@sens active on; @sens handoff" relays both, one
-tick apiece. Use  status  for the board,  show picture  for the plot built
+tick apiece. Use  status  for the board,  show map  for the plot built
 from the last Sensors report, and  show crew  to see who is busy.
 
 ALERT CONDITION
@@ -384,5 +386,8 @@ USEFUL GLOBALS
   execute [-n N]           run the clock (x for short)
   queue, cancel [all], history, brief, clear
   alias name = commands    e.g. alias dark = @eng radiators stow; @ew emcon on
+  pane N command           pin a view to pane N (1-4); it updates every tick
+                           pane 1 show map   pane 2 show crew   pane 3 log --level=caution
+  pane N close / pane close all
   manual [chapter]         this manual
   menu                     the menu`

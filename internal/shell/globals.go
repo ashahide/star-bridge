@@ -2,6 +2,7 @@ package shell
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,9 +23,9 @@ func registerGlobals(s *Shell) {
 			}
 			return nil
 		}})
-	s.Register(&Command{Name: "whoami", Usage: "whoami", Summary: "Your role, ship and order state", Run: cmdWhoami})
-	s.Register(&Command{Name: "status", Usage: "status", Summary: "Your station's summary (captain: the report board)", Run: cmdStatus})
-	s.Register(&Command{Name: "show", Usage: "show <panel>", Summary: "Show one of your station's panels", Run: cmdShow,
+	s.Register(&Command{View: true, Name: "whoami", Usage: "whoami", Summary: "Your role, ship and order state", Run: cmdWhoami})
+	s.Register(&Command{View: true, Name: "status", Usage: "status", Summary: "Your station's summary (captain: the report board)", Run: cmdStatus})
+	s.Register(&Command{View: true, Name: "show", Usage: "show <panel>", Summary: "Show one of your station's panels", Run: cmdShow,
 		Complete: func(s *Shell, _ []string, i int) []string {
 			if i > 0 {
 				return nil
@@ -35,9 +36,9 @@ func registerGlobals(s *Shell) {
 			}
 			return out
 		}})
-	s.Register(&Command{Name: "log", Usage: "log [station] [-n N] [--level=caution|warning|critical]", Summary: "Filter the ship's log", Run: cmdLog})
+	s.Register(&Command{View: true, Name: "log", Usage: "log [station] [-n N] [--level=caution|warning|critical]", Summary: "Filter the ship's log", Run: cmdLog})
 	s.Register(&Command{Name: "history", Usage: "history", Summary: "Commands you have entered", Run: cmdHistory})
-	s.Register(&Command{Name: "queue", Usage: "queue", Summary: "Your current order and queue (captain: every station)", Run: cmdQueue})
+	s.Register(&Command{View: true, Name: "queue", Usage: "queue", Summary: "Your current order and queue (captain: every station)", Run: cmdQueue})
 	s.Register(&Command{Name: "cancel", Usage: "cancel [all]", Summary: "Cancel your current order (all: and the queue)", Run: cmdCancel})
 	s.Register(&Command{Name: "execute", Aliases: []string{"exec", "x"}, Usage: fmt.Sprintf("execute [-n 1-%d]", maxWait),
 		Summary: "Run the clock: until something needs you (max 10 ticks), or exactly N ticks with -n N", Run: cmdExecute})
@@ -49,7 +50,7 @@ func registerGlobals(s *Shell) {
 		}
 		return nil
 	}})
-	s.Register(&Command{Name: "doctrine", Usage: "doctrine [station|ship] [posture]",
+	s.Register(&Command{View: true, Name: "doctrine", Usage: "doctrine [station|ship] [posture]",
 		Summary: "Crew postures: who is on what, and the rules each officer follows", Run: cmdDoctrine,
 		Complete: func(_ *Shell, words []string, i int) []string {
 			if i == 0 {
@@ -57,6 +58,27 @@ func registerGlobals(s *Shell) {
 			}
 			if i == 1 && len(words) > 0 {
 				return postureNames(words[0])
+			}
+			return nil
+		}})
+	s.Register(&Command{Name: "pane", Usage: "pane [1-4] [command | close]",
+		Summary: "Pin a view to a pane that updates every tick: pane 2 show map", Run: cmdPane,
+		Complete: func(sh *Shell, words []string, i int) []string {
+			switch {
+			case i == 0:
+				return []string{"1", "2", "3", "4", "close"}
+			case i == 1:
+				out := []string{"close"}
+				for _, c := range sh.Commands() {
+					if c.View {
+						out = append(out, c.Name)
+					}
+				}
+				return out
+			case i == 2 && len(words) > 1:
+				if c, err := sh.Lookup(words[1]); err == nil && c.Complete != nil {
+					return c.Complete(sh, words[2:], 0)
+				}
 			}
 			return nil
 		}})
@@ -295,7 +317,9 @@ func cmdShow(c *Context) error {
 	if err != nil {
 		return err
 	}
-	c.Print("── %s ──", strings.ToUpper(p.Name))
+	if !c.InPane {
+		c.Print("── %s ──", strings.ToUpper(p.Name))
+	}
 	for _, l := range p.Render(c.Game) {
 		c.Print("%s", l)
 	}
@@ -303,6 +327,9 @@ func cmdShow(c *Context) error {
 }
 
 func cmdLog(c *Context) error {
+	if c.InPane && c.Rows > 0 && !slices.Contains(c.Args, "-n") {
+		c.Args = append(c.Args, "-n", strconv.Itoa(c.Rows))
+	}
 	n, minLevel, src := 15, game.Info, game.Role(-1)
 	for i := 0; i < len(c.Args); i++ {
 		a := strings.ToLower(c.Args[i])

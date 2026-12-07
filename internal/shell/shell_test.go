@@ -292,3 +292,41 @@ func TestHelpPhrasings(t *testing.T) {
 		t.Errorf("help ask should list every topic with its description:\n%s", out)
 	}
 }
+
+func TestPanes(t *testing.T) {
+	s := newTest(game.Captain)
+	s.Exec("pane 2 show map")
+	if s.Panes[1] != "show map" {
+		t.Fatalf("pane 2 = %q", s.Panes[1])
+	}
+	for _, bad := range []string{"pane 1 execute", "pane 1 @eng reactor 50", "pane 5 status", "pane 1 show reactor"} {
+		if e := firstError(s.Exec(bad)); e == "" {
+			t.Errorf("%q should be refused", bad)
+		}
+	}
+	if s.Panes[0] != "" {
+		t.Fatal("a refused pane command must not be stored")
+	}
+	// Rendering a pane costs no time and leaves the log for the bridge.
+	tick, before := s.Game.Tick, len(s.Game.Log())
+	s.Game.Advance(3)
+	unread := len(s.Game.Log()) - before
+	lines := s.RenderView(s.Panes[1], 40, 12)
+	if len(lines) == 0 || len(lines) > 12 || s.Game.Tick != tick+3 {
+		t.Fatalf("pane render: %d lines, tick %d", len(lines), s.Game.Tick)
+	}
+	if out := s.Exec("status"); len(out.Lines) < unread {
+		t.Error("pane rendering drained the ship's log")
+	}
+	s.Exec("pane 2 close")
+	if len(s.OpenPanes()) != 0 {
+		t.Fatal("pane should close")
+	}
+	s.Exec("pane 1 status; pane 3 log; pane close all")
+	if len(s.OpenPanes()) != 0 {
+		t.Fatal("close all")
+	}
+	if line, _ := s.Complete("pane 1 show m"); line != "pane 1 show map " {
+		t.Errorf("pane completion: %q", line)
+	}
+}

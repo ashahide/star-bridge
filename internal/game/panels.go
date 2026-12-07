@@ -21,14 +21,16 @@ var panels = map[Role][]Panel{
 	Captain: {
 		{"reports", "Latest report from every station", (*Game).panelReports},
 		{"crew", "What each station is doing", (*Game).panelCrew},
-		{"picture", "Tactical picture from the last Sensors report", (*Game).panelPicture},
+		{"map", "Plot from the last Sensors report, dead-reckoned", (*Game).panelPicture},
 	},
 	Helm: {
 		{"nav", "Heading, velocity, fuel, closest approach", (*Game).panelNav},
+		{"map", "Plot of the contact from Sensors' track", (*Game).panelHelmMap},
 		{"orbit", "Orbit around the nearest body", (*Game).panelOrbit},
 	},
 	Tactical: {
 		{"weapons", "Capacitors, magazine, fire-control solution", (*Game).panelWeapons},
+		{"map", "Plot of the fire-control track and inbound missiles", (*Game).panelTacMap},
 	},
 	Engineering: {
 		{"power", "Reactor and power bus", (*Game).panelPower},
@@ -38,6 +40,7 @@ var panels = map[Role][]Panel{
 	Sensors: {
 		{"contacts", "Tracked contacts", (*Game).panelContacts},
 		{"track", "Primary track detail", (*Game).panelTrack},
+		{"map", "Plot of every contact and inbound missile", (*Game).panelSensMap},
 	},
 	EW: {
 		{"signature", "Our signatures and detectability", (*Game).panelSignature},
@@ -145,23 +148,95 @@ func (g *Game) panelPicture() []string {
 	// plotting officer would, and say so.
 	c := tr.Clone()
 	c.PredictTo(g.World.Time())
-	return append(plot(g.Ship, c, 15, 41), fmt.Sprintf("◆ contact from T+%03d report, dead-reckoned to now (±%s)", rep.Tick, fmtDist(c.PosSigma())))
+	out := g.plot([]*sim.Track{c}, nil, 1)
+	return append(out, fmt.Sprintf("◆ contact as of T+%03d report, dead-reckoned (±%s)", rep.Tick, fmtDist(c.PosSigma())))
+}
+
+func (g *Game) panelHelmMap() []string {
+	_, tr := g.primaryContact()
+	if tr == nil {
+		return []string{"No contact. Heading " + fmtBearing(g.Ship.Heading) + "."}
+	}
+	return g.plot([]*sim.Track{tr}, nil, 0)
+}
+
+func (g *Game) panelTacMap() []string {
+	var trs []*sim.Track
+	if tr := g.Ship.FCTrack; tr != nil && tr.Valid {
+		trs = append(trs, tr)
+	}
+	ms := g.missilePositions()
+	if len(trs) == 0 && len(ms) == 0 {
+		return []string{"No fire-control track."}
+	}
+	return g.plot(trs, ms, 0)
+}
+
+func (g *Game) panelSensMap() []string {
+	var trs []*sim.Track
+	for _, id := range g.contactIDs() {
+		trs = append(trs, g.Ship.Tracks[id])
+	}
+	ms := g.missilePositions()
+	if len(trs) == 0 && len(ms) == 0 {
+		return []string{"No contacts."}
+	}
+	return g.plot(trs, ms, 0)
+}
+
+// missilePositions are inbound missiles Sensors can see (bright motors).
+func (g *Game) missilePositions() []sim.Vec2 {
+	var out []sim.Vec2
+	for _, m := range g.World.MissilesInbound(g.Ship.ID) {
+		if !sim.Occluded(g.World.Bodies, g.Ship.Pos, m.Pos, g.World.Time()) {
+			out = append(out, m.Pos)
+		}
+	}
+	return out
+}
+
+// SetViewSize tells size-aware panels (maps) how much room they have; zero
+// restores their default size. Panes set it while rendering.
+func (g *Game) SetViewSize(cols, rows int) { g.viewCols, g.viewRows = cols, rows }
+
+// plot draws a map sized to the current view (default 15×41). extra is the
+// number of lines the caller adds around it (the scale line is counted).
+func (g *Game) plot(trs []*sim.Track, missiles []sim.Vec2, extra int) []string {
+	rows, cols := 15, 41
+	if g.viewRows > 0 {
+		rows = max(5, g.viewRows-1-extra)
+		cols = max(11, g.viewCols)
+	}
+	if rows%2 == 0 {
+		rows--
+	}
+	if cols%2 == 0 {
+		cols--
+	}
+	return plot(g.Ship, trs, missiles, rows, cols)
 }
 
 // plot draws a small character map centered on our ship, scaled to fit the
-// contact, with an uncertainty ring.
-func plot(s *sim.Ship, tr *sim.Track, rows, cols int) []string {
-	rel := tr.Pos.Sub(s.Pos)
-	span := math.Max(rel.Len()*1.25, 3*tr.PosSigma())
-	span = math.Max(span, 10e3)
+// contacts, with uncertainty rings; × marks missiles.
+func plot(s *sim.Ship, trs []*sim.Track, missiles []sim.Vec2, rows, cols int) []string {
+	span := 10e3
+	for _, tr := range trs {
+		span = math.Max(span, math.Max(tr.Pos.Sub(s.Pos).Len()*1.25, 3*tr.PosSigma()))
+	}
+	for _, m := range missiles {
+		span = math.Max(span, m.Sub(s.Pos).Len()*1.25)
+	}
 	grid := make([][]rune, rows)
 	for i := range grid {
 		grid[i] = []rune(strings.Repeat(" ", cols))
 	}
 	cx, cy := cols/2, rows/2
+	// Terminal cells are about twice as tall as wide: scale y by half so
+	// rings stay round, fitting span into whichever axis is tighter.
+	k := math.Min(float64(cols/2), float64(rows/2)*2) / span // columns per meter
 	cell := func(p sim.Vec2) (int, int, bool) {
-		x := cx + int(math.Round(p.X/span*float64(cols/2)))
-		y := cy - int(math.Round(p.Y/span*float64(rows/2)))
+		x := cx + int(math.Round(p.X*k))
+		y := cy - int(math.Round(p.Y*k/2))
 		return x, y, x >= 0 && x < cols && y >= 0 && y < rows
 	}
 	// Range ring at half span.
@@ -170,14 +245,22 @@ func plot(s *sim.Ship, tr *sim.Track, rows, cols int) []string {
 			grid[y][x] = '·'
 		}
 	}
-	// Uncertainty ring (1σ) around the estimate.
-	for a := 0.0; a < 2*math.Pi; a += 0.1 {
-		if x, y, ok := cell(rel.Add(sim.FromAngle(a).Scale(tr.PosSigma()))); ok {
-			grid[y][x] = '∘'
+	for _, tr := range trs {
+		rel := tr.Pos.Sub(s.Pos)
+		// Uncertainty ring (1σ) around the estimate.
+		for a := 0.0; a < 2*math.Pi; a += 0.1 {
+			if x, y, ok := cell(rel.Add(sim.FromAngle(a).Scale(tr.PosSigma()))); ok {
+				grid[y][x] = '∘'
+			}
+		}
+		if x, y, ok := cell(rel); ok {
+			grid[y][x] = '◆'
 		}
 	}
-	if x, y, ok := cell(rel); ok {
-		grid[y][x] = '◆'
+	for _, m := range missiles {
+		if x, y, ok := cell(m.Sub(s.Pos)); ok {
+			grid[y][x] = '×'
+		}
 	}
 	arrows := []rune("→↗↑↖←↙↓↘")
 	grid[cy][cx] = arrows[int(math.Round(sim.WrapAngle(s.Heading)/(math.Pi/4))+8)%8]
@@ -309,7 +392,7 @@ func (g *Game) panelTrack() []string {
 		fmt.Sprintf("Updates %d, last %.0f s ago, quality %s %s", tr.Updates, tr.Age(g.World.Time()), bar(tr.Quality(), 1, 10), fmtPct(tr.Quality())),
 		fmt.Sprintf("Radar %s%s", map[bool]string{true: "ACTIVE", false: "passive"}[g.Ship.SensorsActive], map[bool]string{true: " (EMCON)", false: ""}[g.Ship.EMCON]),
 	}
-	return append(out, plot(g.Ship, tr, 15, 31)...)
+	return append(out, g.plot([]*sim.Track{tr}, nil, len(out))...)
 }
 
 // --- EW ---

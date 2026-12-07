@@ -96,6 +96,8 @@ type Game struct {
 
 	lastContact int // last tick Sensors held a contact
 	lastScan    int // last tick Sensors pulsed
+
+	viewCols, viewRows int // size hint for map panels (0: default)
 }
 
 // New creates a game for the given role and seed, set in the M2 sandbox: our

@@ -7,6 +7,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -37,6 +38,37 @@ type Model struct {
 	// request is set when the player asks for another screen ("menu",
 	// "manual", "manual:<slug>"); Root consumes it.
 	request string
+
+	// Streaming: output lines from streamFrom on type out a few characters
+	// per frame; streamed counts the characters revealed so far.
+	streamFrom int
+	streamed   int
+	streamRate int // characters per frame
+	streaming  bool
+
+	// Change highlighting: what the dashboard and each pane showed when the
+	// last command was entered. Lines that differ now are highlighted.
+	dashShown, dashPrev []string
+	paneShown, panePrev [shell.MaxPanes]paneText
+}
+
+// paneText is a pane's rendered text and the command that produced it.
+type paneText struct {
+	cmd   string
+	lines []string
+}
+
+// streamTick advances streaming text by one frame.
+type streamTick struct{}
+
+const (
+	streamFrame   = 16 * time.Millisecond
+	streamMaxTime = 2500 * time.Millisecond // long output speeds up to fit
+	linePause     = 8                       // characters' worth of pause per line
+)
+
+func streamCmd() tea.Cmd {
+	return tea.Tick(streamFrame, func(time.Time) tea.Msg { return streamTick{} })
 }
 
 // New creates the bridge screen for a game.
@@ -50,6 +82,7 @@ func New(g *game.Game) *Model {
 	for _, e := range g.DrainLog() {
 		m.output = append(m.output, shell.Line{Kind: shell.Event, Level: e.Level, Text: fmt.Sprintf("T+%03d %s", e.Tick, e.Text)})
 	}
+	m.startStream(0) // the briefing types out; Root starts the frames
 	return m
 }
 
@@ -61,7 +94,57 @@ func (m *Model) println(k shell.Kind, s string) {
 func (m *Model) trim() {
 	if over := len(m.output) - maxOutput; over > 0 {
 		m.output = m.output[over:]
+		m.streamFrom = max(0, m.streamFrom-over)
 	}
+}
+
+// startStream begins typing out output lines from index from.
+func (m *Model) startStream(from int) tea.Cmd {
+	m.finishStream()
+	speed := m.shell.TextSpeed
+	if speed <= 0 || from >= len(m.output) {
+		return nil
+	}
+	m.streamFrom, m.streamed, m.streaming = from, 0, true
+	total := m.streamTotal()
+	frames := int(streamMaxTime / streamFrame)
+	m.streamRate = max(1, speed*int(streamFrame)/int(time.Second), (total+frames-1)/frames)
+	return streamCmd()
+}
+
+// finishStream reveals everything at once.
+func (m *Model) finishStream() {
+	m.streaming = false
+	m.streamFrom = len(m.output)
+}
+
+func (m *Model) streamTotal() int {
+	n := 0
+	for _, l := range m.output[min(m.streamFrom, len(m.output)):] {
+		n += len([]rune(l.Text)) + linePause
+	}
+	return n
+}
+
+// visibleOutput is the log as currently revealed. While streaming, lines
+// past the typing point are hidden and the line being typed is cut short.
+func (m *Model) visibleOutput() []shell.Line {
+	if !m.streaming {
+		return m.output
+	}
+	out := m.output[:m.streamFrom:m.streamFrom]
+	budget := m.streamed
+	for _, l := range m.output[m.streamFrom:] {
+		rs := []rune(l.Text)
+		if budget >= len(rs)+linePause {
+			out = append(out, l)
+			budget -= len(rs) + linePause
+			continue
+		}
+		l.Text = string(rs[:min(budget, len(rs))]) + "▌"
+		return append(out, l)
+	}
+	return out
 }
 
 func (m *Model) prompt() string {
@@ -78,6 +161,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 	case tea.KeyPressMsg:
 		return m, m.handleKey(msg)
+	case streamTick:
+		if !m.streaming {
+			return m, nil
+		}
+		m.streamed += m.streamRate
+		if m.streamed >= m.streamTotal() {
+			m.finishStream()
+			return m, nil
+		}
+		return m, streamCmd()
 	}
 	return m, nil
 }
@@ -137,22 +230,27 @@ func (m *Model) handleKey(k tea.KeyPressMsg) tea.Cmd {
 func (m *Model) submit() tea.Cmd {
 	line := strings.TrimSpace(m.input.String())
 	if line == "" {
+		m.finishStream() // Enter on an empty line: show everything now
 		return nil
 	}
+	m.finishStream()
+	m.dashPrev, m.panePrev = m.dashShown, m.paneShown
 	m.println(shell.Echo, m.prompt()+line)
 	res := m.shell.Exec(line)
 	if res.Clear {
 		m.output = nil
 	}
+	from := len(m.output)
 	m.output = append(m.output, res.Lines...)
 	m.trim()
+	from = min(from, len(m.output))
 	m.input.Reset(len(m.shell.History))
 	m.scroll, m.hint = 0, ""
 	m.request = res.Open
 	if res.Quit {
 		return tea.Quit
 	}
-	return nil
+	return m.startStream(from)
 }
 
 // layout is where everything goes on the bridge screen.
@@ -252,20 +350,46 @@ func (m *Model) render() string {
 // re-runs on every draw, so the pane always shows the current tick.
 func (m *Model) viewPane(i, width, height int) string {
 	inner := max(1, height-2)
-	cmd := m.shell.Panes[i]
-	lines := m.shell.RenderView(cmd, width-4, inner)
-	var out []string
+	lines, cmd, tick := m.shell.PaneView(i, width-4, inner)
+	live := tick < 0
+	var texts []string
 	for _, l := range lines {
-		out = append(out, styleFor(l).Render(l.Text))
+		texts = append(texts, l.Text)
+	}
+	if live {
+		m.paneShown[i] = paneText{cmd: cmd, lines: texts}
+	}
+	prev := m.panePrev[i]
+	var out []string
+	for j, l := range lines {
+		st := styleFor(l)
+		if live && prev.cmd == cmd && changed(prev.lines, j, l.Text) {
+			st = st.Background(colChanged)
+		}
+		out = append(out, st.Render(l.Text))
 	}
 	if len(out) > inner {
 		out = out[:inner]
 	}
 	title := fmt.Sprintf("%d · %s", i+1, cmd)
+	short := fmt.Sprintf("%d", i+1)
+	if !live {
+		title += fmt.Sprintf(" · T+%03d ◂ HISTORY", tick)
+		short += fmt.Sprintf(" · T+%03d ◂", tick)
+	}
 	if lipgloss.Width(title)+6 > width {
-		title = fmt.Sprintf("%d", i+1)
+		title = short
 	}
 	return panel(title, strings.Join(out, "\n"), width, inner)
+}
+
+// changed reports whether line j differs from what was shown before the
+// last command (nil prev: nothing to compare against).
+func changed(prev []string, j int, text string) bool {
+	if prev == nil {
+		return false
+	}
+	return j >= len(prev) || prev[j] != text
 }
 
 // screenView wraps content in the console's full-screen presentation.
@@ -346,9 +470,15 @@ func (m *Model) viewDashboard(width int) string {
 		title = strings.ToUpper(g.Role.String()) + " CONSOLE"
 	}
 	var lines []string
-	for _, l := range g.Dashboard(g.Role) {
-		lines = append(lines, styleInfo.Render(l))
+	texts := g.Dashboard(g.Role)
+	for j, l := range texts {
+		st := styleInfo
+		if changed(m.dashPrev, j, l) {
+			st = st.Background(colChanged)
+		}
+		lines = append(lines, st.Render(l))
 	}
+	m.dashShown = texts
 	if len(lines) > dashboardLines {
 		lines = lines[:dashboardLines]
 	}
@@ -356,11 +486,26 @@ func (m *Model) viewDashboard(width int) string {
 }
 
 func (m *Model) viewOutput(width, h int) string {
-	end := max(0, len(m.output)-m.scroll)
-	m.scroll = len(m.output) - end
+	// Wrap from the bottom up, only as far back as the view can reach.
+	vis := m.visibleOutput()
+	var rev []shell.Line
+	for i := len(vis) - 1; i >= 0 && len(rev) < h+m.scroll+1; i-- {
+		parts := wrapLine(vis[i].Text, max(20, width-4))
+		for j := len(parts) - 1; j >= 0; j-- {
+			l := vis[i]
+			l.Text = parts[j]
+			rev = append(rev, l)
+		}
+	}
+	output := make([]shell.Line, len(rev))
+	for i, l := range rev {
+		output[len(rev)-1-i] = l
+	}
+	end := max(0, len(output)-m.scroll)
+	m.scroll = len(output) - end
 	start := max(0, end-h)
 	var b strings.Builder
-	for i, l := range m.output[start:end] {
+	for i, l := range output[start:end] {
 		if i > 0 {
 			b.WriteByte('\n')
 		}
@@ -413,6 +558,9 @@ func (m *Model) viewCommand() string {
 	}
 	if hint == "" {
 		hint = "⏎ execute · Tab complete · ↑↓ history · PgUp/PgDn log · help · manual · Esc menu"
+		if m.streaming {
+			hint = "⏎ on an empty line shows all the text now · textspeed changes the speed"
+		}
 	}
 
 	st := m.game.Status(m.game.Role)

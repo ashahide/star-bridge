@@ -96,14 +96,19 @@ type Shell struct {
 	Game    *game.Game
 	History []string
 	Aliases map[string]string
-	// Panes hold the command each pane runs ("" = closed).
-	Panes [MaxPanes]string
-	cmds  []*Command
+	// Panes are the pinned views; Panes[i].Cmd == "" means closed.
+	Panes [MaxPanes]Pane
+
+	// TextSpeed is how fast new log text types out, in characters per
+	// second (0: instantly). The UI reads it; textspeed sets it.
+	TextSpeed int
+	cmds      []*Command
 }
 
 // New creates a shell for g with global and station commands registered.
 func New(g *game.Game) *Shell {
-	s := &Shell{Game: g, Aliases: map[string]string{}}
+	s := &Shell{Game: g, Aliases: map[string]string{}, TextSpeed: textSpeeds["normal"]}
+	g.OnTick = s.snapshotPanes
 	registerGlobals(s)
 	for _, d := range game.OrderDefs() {
 		s.Register(orderCommand(d))

@@ -53,7 +53,12 @@ func (r *Root) startGame(g *game.Game) {
 }
 
 // Init implements tea.Model.
-func (r *Root) Init() tea.Cmd { return nil }
+func (r *Root) Init() tea.Cmd {
+	if r.bridge != nil && r.bridge.streaming {
+		return streamCmd()
+	}
+	return nil
+}
 
 // Update implements tea.Model.
 func (r *Root) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -63,6 +68,10 @@ func (r *Root) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			r.bridge.Update(ws)
 		}
 		return r, nil
+	}
+	if _, ok := msg.(streamTick); ok && r.bridge != nil {
+		_, cmd := r.bridge.Update(msg)
+		return r, cmd
 	}
 	k, ok := msg.(tea.KeyPressMsg)
 	if !ok {
@@ -84,12 +93,13 @@ func (r *Root) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			g, err := game.NewScenario(r.setup.scenario().Slug, r.setup.role(), seed)
 			if err == nil {
 				r.startGame(g)
+				return r, streamCmd()
 			}
 		case setupBack:
 			r.screen = screenMenu
 		}
 	case screenManual:
-		if r.man.key(k, r.height) {
+		if r.man.key(k, r.width, r.height) {
 			r.screen = r.back
 		}
 	case screenBridge:

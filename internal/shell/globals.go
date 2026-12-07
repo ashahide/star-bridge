@@ -61,14 +61,14 @@ func registerGlobals(s *Shell) {
 			}
 			return nil
 		}})
-	s.Register(&Command{Name: "pane", Usage: "pane [1-4] [command | close]",
+	s.Register(&Command{Name: "pane", Usage: "pane [1-4] [command | back [N] | fwd [N] | live | prev | close]",
 		Summary: "Pin a view to a pane that updates every tick: pane 2 show map", Run: cmdPane,
 		Complete: func(sh *Shell, words []string, i int) []string {
 			switch {
 			case i == 0:
 				return []string{"1", "2", "3", "4", "close"}
 			case i == 1:
-				out := []string{"close"}
+				out := []string{"close", "back", "fwd", "live", "prev"}
 				for _, c := range sh.Commands() {
 					if c.View {
 						out = append(out, c.Name)
@@ -83,12 +83,15 @@ func registerGlobals(s *Shell) {
 			return nil
 		}})
 	s.Register(&Command{Name: "manual", Aliases: []string{"man"}, Usage: "manual [chapter]",
-		Summary: "Open the manual (chapters: " + strings.Join(manual.Slugs(), ", ") + ")", Run: cmdManual,
+		Summary: "Open the manual, or a chapter: manual heat, manual ref-ship (Tab lists them)", Run: cmdManual,
 		Complete: func(*Shell, []string, int) []string { return manual.Slugs() }})
 	s.Register(&Command{Name: "menu", Usage: "menu", Summary: "Open the menu (also Esc)", Run: func(c *Context) error {
 		c.res.Open = "menu"
 		return nil
 	}})
+	s.Register(&Command{Name: "textspeed", Usage: "textspeed [slow|normal|fast|instant]",
+		Summary: "How fast new text types out in the log (Enter on an empty line shows it all)", Run: cmdTextSpeed,
+		Complete: func(*Shell, []string, int) []string { return []string{"slow", "normal", "fast", "instant"} }})
 	s.Register(&Command{Name: "clear", Usage: "clear", Summary: "Clear the output pane", Run: func(c *Context) error { c.res.Clear = true; return nil }})
 	s.Register(&Command{Name: "quit", Aliases: []string{"exit"}, Usage: "quit", Summary: "Leave the game", Run: func(c *Context) error { c.res.Quit = true; return nil }})
 
@@ -576,4 +579,30 @@ func printEntry(c *Context, usage, cost, summary string) {
 	for _, l := range game.Entry(usage, cost, summary) {
 		c.Print("%s", l)
 	}
+}
+
+// textSpeeds are the text streaming speeds, in characters per second.
+var textSpeeds = map[string]int{"slow": 250, "normal": 700, "fast": 2000, "instant": 0}
+
+func cmdTextSpeed(c *Context) error {
+	name := func(v int) string {
+		for k, s := range textSpeeds {
+			if s == v {
+				return k
+			}
+		}
+		return fmt.Sprintf("%d chars/s", v)
+	}
+	if len(c.Args) == 0 {
+		c.Print("Text speed: %s. Options: slow, normal, fast, instant.", name(c.Shell.TextSpeed))
+		return nil
+	}
+	for k, v := range textSpeeds {
+		if strings.HasPrefix(k, strings.ToLower(c.Args[0])) {
+			c.Shell.TextSpeed = v
+			c.Print("Text speed: %s.", k)
+			return nil
+		}
+	}
+	return fmt.Errorf("textspeed: one of slow, normal, fast, instant")
 }

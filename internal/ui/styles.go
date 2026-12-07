@@ -17,6 +17,7 @@ var (
 	colCaution  = lipgloss.Color("#e0af68")
 	colCritical = lipgloss.Color("#ff6e6e")
 	colHeaderBg = lipgloss.Color("#13203d")
+	colChanged  = lipgloss.Color("#1f3358") // lines that changed since the last command
 )
 
 var (

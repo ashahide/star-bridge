@@ -185,3 +185,67 @@ func TestPanesFit(t *testing.T) {
 		}
 	}
 }
+
+func TestTextStreams(t *testing.T) {
+	g, _ := game.NewScenario("picket", game.Captain, 7)
+	m := New(g)
+	m.width, m.height = 100, 30
+	if !m.streaming {
+		t.Fatal("the briefing should type out")
+	}
+	m.Update(streamTick{})
+	if got, all := len(m.visibleOutput()), len(m.output); got >= all {
+		t.Fatalf("after one frame %d of %d lines visible", got, all)
+	}
+	for i := 0; m.streaming && i < 1000; i++ {
+		m.Update(streamTick{})
+	}
+	if m.streaming || len(m.visibleOutput()) != len(m.output) {
+		t.Fatal("streaming should finish")
+	}
+	// Long output never takes longer than streamMaxTime.
+	m.input.Set("help")
+	cmd := m.submit()
+	if cmd == nil || !m.streaming {
+		t.Fatal("new output should stream")
+	}
+	frames := 0
+	for ; m.streaming; frames++ {
+		m.Update(streamTick{})
+	}
+	if limit := int(streamMaxTime/streamFrame) + 1; frames > limit {
+		t.Errorf("took %d frames, limit %d", frames, limit)
+	}
+	// Enter on an empty line shows everything at once.
+	m.input.Set("status")
+	m.submit()
+	m.input.Set("")
+	m.submit()
+	if m.streaming {
+		t.Error("empty Enter should finish streaming")
+	}
+	m.shell.TextSpeed = 0
+	m.input.Set("status")
+	if m.submit(); m.streaming {
+		t.Error("instant text should not stream")
+	}
+}
+
+func TestChangedLinesHighlight(t *testing.T) {
+	g, _ := game.NewScenario("picket", game.Engineering, 7)
+	m := New(g)
+	m.width, m.height = 100, 30
+	m.render()
+	m.input.Set("x -n 3")
+	m.submit()
+	m.render()
+	n := 0
+	for j, l := range m.dashShown {
+		if changed(m.dashPrev, j, l) {
+			n++
+		}
+	}
+	if n == 0 {
+		t.Error("three ticks should change some dashboard line")
+	}
+}

@@ -366,6 +366,8 @@ line      := command { ";" command }           # queue several commands in order
 | `status` | free | Your role's summary (for captain: the report board as of last reports) |
 | `show <panel>` | free | Print a panel from **your role's** knowledge into the output (e.g. `show plot`, `show power`) |
 | `pane <1-4> <view>` / `pane <n> close` | free | Pin a read-only view (`show`, `status`, `log`, `queue`, `doctrine`, `whoami`) to a numbered pane inside the bridge screen; it re-renders every tick. Panes sit beside the log on wide consoles (≥120 columns) and in a row above it otherwise |
+| `pane <n> back [N]` / `fwd [N]` / `live` / `prev` | free | Pane history: step through the per-tick snapshots (120 kept), return to live, or restore the pane's previous command |
+| `textspeed slow\|normal\|fast\|instant` | free | How fast new log text types out; Enter on an empty line shows it all |
 | `manual [chapter]` | free | Full-screen ship's manual: how to play, every station (generated from the order catalogue), the physics |
 | `menu` (or Esc) | free | Pause menu: resume, new game, manual, quit |
 | `log [station] [--level=warn] [-n N]` | free | Filter the event log |
@@ -510,6 +512,9 @@ docs/                  this document, model notes, scenario authoring guide
 | D17 | One time command, `execute` (alias `x`): bare runs until something needs the player; `-n N` runs exactly N ticks. Replaces `wait`/`next` | 2026-12-06 |
 | D18 | Fire-control radar is range-gated: only decoys within max(3σ, 2 km) of the predicted target can steal its measurements. Search sensors stay fully seducible. Without the gate one decoy permanently blinded an attacker's fire control | 2026-12-06 |
 | D19 | Scenarios are Go data (`Scenario`: briefing, clock, setup, checks). The enemy runs a search/engage/withdraw state machine on its own knowledge, one combat action at a time, and brakes into a ~70 km standoff | 2026-12-06 |
+| D20 | New log text types out (default ~700 chars/s, capped at 2.5 s per command) and dashboard/pane lines that changed since the last command are highlighted, so the player can see what a command changed. Never blocks input | 2026-12-06 |
+| D21 | Panes keep one snapshot per tick (120 ticks) at their last drawn size, taken by a game end-of-tick hook. Looking back is free and stays on the same moment as time passes | 2026-12-06 |
+| D22 | The manual's numbers are generated from `sim.DefaultSpec()` and the sim constants (reference chapters), so they cannot drift from the game; every hand-written chapter ends with examples | 2026-12-06 |
 
 ## 12. Open questions
 

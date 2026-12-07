@@ -68,6 +68,10 @@ const (
 // station views, reports and answers are built only from each station's
 // knowledge, never handed raw truth.
 type Game struct {
+	// OnTick, if set, runs at the end of every tick (the shell uses it to
+	// snapshot panes for pane history).
+	OnTick func()
+
 	Role      Role
 	Seed      uint64
 	ShipName  string
@@ -241,6 +245,9 @@ func (g *Game) step() []Role {
 	}
 	g.history.record(g)
 	g.checkOutcome()
+	if g.OnTick != nil {
+		g.OnTick()
+	}
 	return freed
 }
 

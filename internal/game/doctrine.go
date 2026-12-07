@@ -492,7 +492,7 @@ var postures = map[Role][]Posture{
 		}},
 	},
 	EW: {
-		{Name: "standard", Summary: "ECCM when jammed, decoys against close missiles", Rules: append(slices.Clone(eccmRules),
+		{Name: "standard", Summary: "ECCM when jammed, a decoy against inbound missiles", Rules: append(slices.Clone(eccmRules),
 			Rule{If: "emcon", Do: "emcon off", Why: "no call for silence"},
 			Rule{If: "inbound>0 decoys>0 decoys-out<1", Do: "decoy", Why: "missiles inbound"},
 			Rule{If: "contact signal-age>=15", Do: "analyze", Why: "checking how well they track us"},
@@ -738,5 +738,21 @@ func (g *Game) DoctrineLines(r Role) []string {
 	if b := g.Blocked(r); b != "" {
 		out = append(out, "  Blocked: "+b)
 	}
+	return out
+}
+
+// MetricDoc describes a doctrine metric for the manual.
+type MetricDoc struct {
+	Name, Label, Not, Unit string
+	Bool                   bool
+}
+
+// MetricDocs lists every metric doctrine rules can test, by name.
+func MetricDocs() []MetricDoc {
+	var out []MetricDoc
+	for name, m := range metrics {
+		out = append(out, MetricDoc{Name: name, Label: m.Label, Not: m.Not, Unit: m.Unit, Bool: m.Bool})
+	}
+	slices.SortFunc(out, func(a, b MetricDoc) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }

@@ -34,8 +34,55 @@ func newManual(slug string) manualModel {
 
 func (m *manualModel) pageHeight(height int) int { return max(1, height-5) }
 
+// pageLines is the current chapter wrapped to the reader's width.
+func (m *manualModel) pageLines(width int) []string {
+	var out []string
+	for _, l := range m.chapters[m.ch].Lines() {
+		out = append(out, wrapLine(l, max(20, width-4))...)
+	}
+	return out
+}
+
+// wrapLine breaks a line at spaces to fit w columns. Continuation lines
+// keep the line's indent, plus a hanging indent that lines up with the
+// text after a leading "label  " column or "N. " number.
+func wrapLine(l string, w int) []string {
+	if lipgloss.Width(l) <= w {
+		return []string{l}
+	}
+	rs := []rune(l)
+	indent := 0
+	for indent < len(rs) && rs[indent] == ' ' {
+		indent++
+	}
+	hang := indent + 2
+	// Align with the text after a two-space gap (table rows) or "N. ".
+	if i := strings.Index(string(rs[indent:]), "  "); i > 0 {
+		j := indent + len([]rune(string(rs[indent:])[:i]))
+		for j < len(rs) && rs[j] == ' ' {
+			j++
+		}
+		if j < w*2/3 {
+			hang = j
+		}
+	} else if i := strings.Index(string(rs[indent:]), ". "); i > 0 && i <= 3 {
+		hang = indent + i + 2
+	}
+	pad := strings.Repeat(" ", hang)
+	var out []string
+	cur := ""
+	for _, word := range strings.SplitAfter(l, " ") {
+		if cur != "" && lipgloss.Width(cur+strings.TrimRight(word, " ")) > w {
+			out = append(out, strings.TrimRight(cur, " "))
+			cur = pad
+		}
+		cur += word
+	}
+	return append(out, strings.TrimRight(cur, " "))
+}
+
 // key handles a key; it returns true when the reader should close.
-func (m *manualModel) key(k tea.KeyPressMsg, height int) bool {
+func (m *manualModel) key(k tea.KeyPressMsg, width, height int) bool {
 	n := len(m.chapters)
 	if m.toc {
 		switch k.String() {
@@ -51,7 +98,7 @@ func (m *manualModel) key(k tea.KeyPressMsg, height int) bool {
 		return false
 	}
 	page := m.pageHeight(height)
-	total := len(m.chapters[m.ch].Lines())
+	total := len(m.pageLines(width))
 	switch k.String() {
 	case "esc", "q":
 		return true
@@ -82,7 +129,11 @@ func (m manualModel) render(width, height int) string {
 	h := m.pageHeight(height)
 	if m.toc {
 		var lines []string
+		first := max(0, min(m.tocSel-h/2, len(m.chapters)-(h+1)))
 		for i, c := range m.chapters {
+			if i < first || i > first+h {
+				continue
+			}
 			label := fmt.Sprintf("%2d  %-36s manual %s", i+1, c.Title, c.Slug)
 			if i == m.tocSel {
 				lines = append(lines, styleSelected.Render(label))
@@ -95,7 +146,7 @@ func (m manualModel) render(width, height int) string {
 			styleDim.Render(" ↑↓ select · ⏎ open · Esc close"))
 	}
 	c := m.chapters[m.ch]
-	lines := c.Lines()
+	lines := m.pageLines(width)
 	end := min(len(lines), m.scroll+h)
 	var b []string
 	for _, l := range lines[m.scroll:end] {

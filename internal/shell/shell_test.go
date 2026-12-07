@@ -296,22 +296,22 @@ func TestHelpPhrasings(t *testing.T) {
 func TestPanes(t *testing.T) {
 	s := newTest(game.Captain)
 	s.Exec("pane 2 show map")
-	if s.Panes[1] != "show map" {
-		t.Fatalf("pane 2 = %q", s.Panes[1])
+	if s.Panes[1].Cmd != "show map" {
+		t.Fatalf("pane 2 = %q", s.Panes[1].Cmd)
 	}
 	for _, bad := range []string{"pane 1 execute", "pane 1 @eng reactor 50", "pane 5 status", "pane 1 show reactor"} {
 		if e := firstError(s.Exec(bad)); e == "" {
 			t.Errorf("%q should be refused", bad)
 		}
 	}
-	if s.Panes[0] != "" {
+	if s.Panes[0].Cmd != "" {
 		t.Fatal("a refused pane command must not be stored")
 	}
 	// Rendering a pane costs no time and leaves the log for the bridge.
 	tick, before := s.Game.Tick, len(s.Game.Log())
 	s.Game.Advance(3)
 	unread := len(s.Game.Log()) - before
-	lines := s.RenderView(s.Panes[1], 40, 12)
+	lines := s.RenderView(s.Panes[1].Cmd, 40, 12)
 	if len(lines) == 0 || len(lines) > 12 || s.Game.Tick != tick+3 {
 		t.Fatalf("pane render: %d lines, tick %d", len(lines), s.Game.Tick)
 	}
@@ -328,5 +328,68 @@ func TestPanes(t *testing.T) {
 	}
 	if line, _ := s.Complete("pane 1 show m"); line != "pane 1 show map " {
 		t.Errorf("pane completion: %q", line)
+	}
+}
+
+func TestPaneHistory(t *testing.T) {
+	s := newTest(game.Captain)
+	if e := firstError(s.Exec("pane 1 back")); e == "" {
+		t.Error("back on a closed pane should be refused")
+	}
+	s.Exec("pane 1 whoami")
+	if e := firstError(s.Exec("pane 1 back")); e == "" {
+		t.Error("back with no history should say so")
+	}
+	start := s.Game.Tick
+	s.Exec("execute -n 5")
+	if n := len(s.Panes[0].frames); n != 6 {
+		t.Fatalf("want 6 frames (open + 5 ticks), got %d", n)
+	}
+	s.Exec("pane 1 back 2")
+	_, _, tick := s.PaneView(0, 40, 10)
+	if tick != start+3 {
+		t.Fatalf("back 2 shows T+%d, want T+%d", tick, start+3)
+	}
+	// Time passing keeps the pane on the same moment.
+	s.Exec("execute -n 1")
+	if _, _, tick2 := s.PaneView(0, 40, 10); tick2 != tick {
+		t.Errorf("history drifted from T+%d to T+%d", tick, tick2)
+	}
+	s.Exec("pane 1 back 99")
+	if _, _, tick := s.PaneView(0, 40, 10); tick != start {
+		t.Errorf("back past the start should stop at the oldest frame, got T+%d", tick)
+	}
+	s.Exec("pane 1 fwd")
+	if _, _, tick := s.PaneView(0, 40, 10); tick != start+1 {
+		t.Errorf("fwd: T+%d", tick)
+	}
+	s.Exec("pane 1 live")
+	if _, _, tick := s.PaneView(0, 40, 10); tick != -1 {
+		t.Error("live should show the present")
+	}
+	// prev swaps back to the earlier command.
+	s.Exec("pane 1 show map")
+	s.Exec("pane 1 prev")
+	if s.Panes[0].Cmd != "whoami" || s.Panes[0].Prev != "show map" {
+		t.Errorf("prev: cmd %q prev %q", s.Panes[0].Cmd, s.Panes[0].Prev)
+	}
+	s.Exec("pane 1 close; pane 1 prev")
+	if s.Panes[0].Cmd != "whoami" {
+		t.Errorf("prev after close should reopen, got %q", s.Panes[0].Cmd)
+	}
+}
+
+func TestTextSpeed(t *testing.T) {
+	s := newTest(game.Captain)
+	s.Exec("textspeed fast")
+	if s.TextSpeed != textSpeeds["fast"] {
+		t.Fatal("textspeed fast")
+	}
+	s.Exec("textspeed inst")
+	if s.TextSpeed != 0 {
+		t.Fatal("textspeed instant")
+	}
+	if e := firstError(s.Exec("textspeed warp")); e == "" {
+		t.Error("unknown speed should be refused")
 	}
 }

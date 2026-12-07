@@ -61,9 +61,13 @@ func registerGlobals(s *Shell) {
 func cmdHelp(c *Context) error {
 	r := c.Game.Role
 	if len(c.Args) > 0 {
-		if st, ok := stationWord(c.Args[0]); ok {
-			stationHelp(c, st)
-			return nil
+		// Any mention of a station shows its sheet: "help helm", "help @helm",
+		// "help ask helm", "help order helm", "help briefing helm"...
+		for _, a := range c.Args {
+			if st, ok := stationWord(strings.TrimPrefix(a, "@")); ok {
+				stationHelp(c, st)
+				return nil
+			}
 		}
 		cmd, err := c.Shell.Lookup(c.Args[0])
 		if err != nil {
@@ -93,15 +97,19 @@ func cmdHelp(c *Context) error {
 				c.Print("  takes: %d tick(s) at alert YELLOW", d.Base)
 			}
 		}
-		if cmd.Name == "ask" {
+		switch cmd.Name {
+		case "ask":
+			c.Print("Topics by station:")
 			for st := game.Helm; st < game.NumRoles; st++ {
-				var names []string
 				for _, t := range game.TopicsFor(st) {
-					names = append(names, t.Name)
+					printEntry(c, fmt.Sprintf("ask %s %s", strings.ToLower(st.Short()), t.Name), "", t.Summary)
 				}
-				c.Print("  %-5s %s", strings.ToLower(st.Short()), strings.Join(names, ", "))
 			}
+		case "order", "briefing", "crosscheck":
+		default:
+			return nil
 		}
+		c.Print("For everything one station can do: help helm | tac | eng | sens | ew")
 		return nil
 	}
 	var global, station []*Command

@@ -271,3 +271,17 @@ func TestDiscoverability(t *testing.T) {
 		t.Errorf("station players can read other stations' help:\n%s", out)
 	}
 }
+
+func TestHelpPhrasings(t *testing.T) {
+	capt := newTest(game.Captain)
+	for _, q := range []string{"help helm", "help @helm", "help ask helm", "help order helm", "help briefing helm"} {
+		out := text(capt.Exec(q))
+		if !strings.Contains(out, "Helm (HELM) orders") || !strings.Contains(out, "cpa") || !strings.Contains(out, "throttle") {
+			t.Errorf("%q should show Helm's sheet:\n%s", q, out)
+		}
+	}
+	out := text(capt.Exec("help ask"))
+	if !strings.Contains(out, "ask eng ticks-to-critical") || !strings.Contains(out, "When we overheat") {
+		t.Errorf("help ask should list every topic with its description:\n%s", out)
+	}
+}

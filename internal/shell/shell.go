@@ -157,6 +157,17 @@ func (s *Shell) lookupFor(word string, r game.Role) (*Command, error) {
 	return nil, fmt.Errorf("%q is ambiguous: %s", word, strings.Join(names, ", "))
 }
 
+// byName returns every command (any role) with exactly this name or alias.
+func (s *Shell) byName(word string) []*Command {
+	var out []*Command
+	for _, c := range s.Commands() {
+		if slices.Contains(c.names(), word) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // Lookup resolves a verb for the player's role.
 func (s *Shell) Lookup(word string) (*Command, error) { return s.lookupFor(word, s.Game.Role) }
 
@@ -247,10 +258,10 @@ func (s *Shell) run(words []string, res *Result) error {
 	}
 	// "@eng reactor 60" is "order eng reactor 60".
 	if st, ok := strings.CutPrefix(words[0], "@"); ok {
-		words = append([]string{"order", st}, words[1:]...)
 		if st == "" {
-			return fmt.Errorf("usage: @station command ...")
+			return fmt.Errorf("usage: @station command ...  (stations: helm, tac, eng, sens, ew)")
 		}
+		words = append([]string{"order", st}, words[1:]...)
 	}
 	c, err := s.Lookup(words[0])
 	if err != nil {
@@ -266,6 +277,15 @@ func orderCommand(d *game.OrderDef) *Command {
 		Name: d.Verb, Usage: d.Usage(), Summary: d.Summary,
 		Roles: []game.Role{d.Role}, Order: d,
 		Run: func(c *Context) error {
+			if d.Verb == "ask" && len(c.Args) == 1 {
+				if r, err := game.ParseStation(c.Args[0]); err == nil {
+					c.Print("%s can answer (ask %s <topic> [key=value]):", r, strings.ToLower(r.Short()))
+					for _, t := range game.TopicsFor(r) {
+						c.Print("  %-20s %s", t.Name, t.Summary)
+					}
+					return nil
+				}
+			}
 			args, preview := splitPreview(c.Args)
 			v, err := game.ParseArgs(d.Args, args)
 			if err != nil {

@@ -61,9 +61,25 @@ func registerGlobals(s *Shell) {
 func cmdHelp(c *Context) error {
 	r := c.Game.Role
 	if len(c.Args) > 0 {
+		if st, ok := stationWord(c.Args[0]); ok {
+			stationHelp(c, st)
+			return nil
+		}
 		cmd, err := c.Shell.Lookup(c.Args[0])
 		if err != nil {
-			return err
+			// Help on another station's command is still useful.
+			others := c.Shell.byName(strings.ToLower(c.Args[0]))
+			if len(others) == 0 {
+				return err
+			}
+			for _, o := range others {
+				c.Print("%s  (%s)", o.Usage, o.owner())
+				c.Print("  %s", o.Summary)
+			}
+			if r == game.Captain {
+				c.Print("  As captain: @%s %s", strings.ToLower(others[0].owner().Short()), others[0].Name)
+			}
+			return nil
 		}
 		c.Print("%s", cmd.Usage)
 		c.Print("  %s", cmd.Summary)
@@ -99,17 +115,68 @@ func cmdHelp(c *Context) error {
 	}
 	c.Print("Global commands (free unless noted):")
 	for _, cmd := range global {
-		c.Print("  %-34s %s", cmd.Usage, cmd.Summary)
+		printEntry(c, cmd.Usage, "", cmd.Summary)
 	}
 	c.Print("%s commands (each takes time):", r)
 	for _, cmd := range station {
-		c.Print("  %-34s %s", cmd.Usage, cmd.Summary)
+		printEntry(c, cmd.Usage, "", cmd.Summary)
+	}
+	c.Print("Stations (what each can do, what you can ask, their panels):")
+	for st := game.Helm; st < game.NumRoles; st++ {
+		c.Print("  help %-5s %s", strings.ToLower(st.Short()), st)
 	}
 	if r == game.Captain {
-		c.Print("Station commands are relayed: @eng reactor 60, @helm heading 090. 'help reactor' works too.")
+		c.Print("Relay station orders with @station: @eng reactor 60, @helm heading 090.")
+		c.Print("Ask questions with ask <station> <topic>; 'ask eng' alone lists Engineering's topics.")
 	}
 	c.Print("Append ? to preview cost without acting (fire 2 ?). Separate commands with ';'. Tab completes.")
 	return nil
+}
+
+// stationWord recognizes a station name for help: helm, tac, eng, sens, ew,
+// or the full names. Only whole words, so "help e" stays a command prefix.
+func stationWord(w string) (game.Role, bool) {
+	w = strings.ToLower(w)
+	for st := game.Helm; st < game.NumRoles; st++ {
+		if w == strings.ToLower(st.Short()) || w == strings.ToLower(st.String()) ||
+			(st == game.Tactical && w == "weapons") || (st == game.Helm && w == "nav") {
+			return st, true
+		}
+	}
+	return 0, false
+}
+
+// stationHelp lists everything a station can do: orders (with cost), the
+// questions it answers and its console panels.
+func stationHelp(c *Context, st game.Role) {
+	at := strings.ToLower(st.Short())
+	captain := c.Game.Role == game.Captain
+	head := fmt.Sprintf("%s (%s) orders:", st, st.Short())
+	if captain {
+		head = fmt.Sprintf("%s (%s) orders. Relay with @%s <order> (1 tick of yours, then theirs):", st, st.Short(), at)
+	} else if c.Game.Role != st {
+		head += " (not your station)"
+	}
+	c.Print("%s", head)
+	listOrders(c, st)
+	c.Print("Questions%s:", map[bool]string{true: fmt.Sprintf(" (ask %s <topic> [key=value], 1 tick)", at), false: " the captain can ask"}[captain])
+	for _, t := range game.TopicsFor(st) {
+		c.Print("  %-20s %s", t.Name, t.Summary)
+	}
+	c.Print("Console panels%s:", map[bool]string{true: " (only the station sees these; you get reports)", false: " (show <panel>)"}[captain])
+	for _, p := range game.PanelsFor(st) {
+		c.Print("  %-20s %s", p.Name, p.Summary)
+	}
+}
+
+func listOrders(c *Context, st game.Role) {
+	for _, d := range game.OrdersFor(st) {
+		cost := fmt.Sprintf("%dt", d.Base)
+		if d.Physical != nil {
+			cost = "varies"
+		}
+		printEntry(c, d.Usage(), cost, d.Summary)
+	}
 }
 
 func cmdWhoami(c *Context) error {
@@ -313,6 +380,13 @@ func cmdUnalias(c *Context) error {
 
 // cmdOrder relays a station command (captain only, design §4.1).
 func cmdOrder(c *Context) error {
+	if len(c.Args) == 1 {
+		if r, err := game.ParseStation(c.Args[0]); err == nil {
+			c.Print("%s orders (@%s <order>):", r, strings.ToLower(r.Short()))
+			listOrders(c, r)
+			return nil
+		}
+	}
 	if len(c.Args) < 2 {
 		return fmt.Errorf("usage: order <station> <command> [args], or @station command")
 	}
@@ -371,4 +445,24 @@ func completeOrder(s *Shell, words []string, i int) []string {
 		}
 		return cmd.Complete(s, words[2:], i-2)
 	}
+}
+
+// printEntry prints "usage  cost  summary", moving the summary to its own
+// indented line when the usage is too long to keep the columns aligned.
+func printEntry(c *Context, usage, cost, summary string) {
+	const w = 34
+	if cost != "" {
+		usage = fmt.Sprintf("%-*s %s", w-7, usage, cost)
+		if len(usage) > w {
+			c.Print("  %s", usage)
+			c.Print("  %-*s %s", w, "", summary)
+			return
+		}
+	}
+	if len([]rune(usage)) > w {
+		c.Print("  %s", usage)
+		c.Print("  %-*s %s", w, "", summary)
+		return
+	}
+	c.Print("  %-*s %s", w, usage, summary)
 }

@@ -244,3 +244,30 @@ func TestQuitAndClear(t *testing.T) {
 		t.Error("quit should stop processing the rest of the line")
 	}
 }
+
+func TestDiscoverability(t *testing.T) {
+	capt := newTest(game.Captain)
+	out := text(capt.Exec("help"))
+	if !strings.Contains(out, "help eng") {
+		t.Error("main help should index the stations")
+	}
+	out = text(capt.Exec("help eng"))
+	for _, want := range []string{"@eng", "reactor", "radiators", "ticks-to-critical", "thermal"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("help eng missing %q:\n%s", want, out)
+		}
+	}
+	if out = text(capt.Exec("ask eng")); !strings.Contains(out, "power-margin") || capt.Game.Status(game.Captain).Current != nil {
+		t.Errorf("'ask eng' should list topics for free:\n%s", out)
+	}
+	if out = text(capt.Exec("@tac")); !strings.Contains(out, "fire") || capt.Game.Status(game.Captain).Current != nil {
+		t.Errorf("'@tac' should list Tactical's orders for free:\n%s", out)
+	}
+	if out = text(capt.Exec("help reactor")); !strings.Contains(out, "@eng reactor") {
+		t.Errorf("help on another station's command:\n%s", out)
+	}
+	eng := newTest(game.Engineering)
+	if out = text(eng.Exec("help sens")); !strings.Contains(out, "not your station") {
+		t.Errorf("station players can read other stations' help:\n%s", out)
+	}
+}

@@ -103,6 +103,7 @@ type Game struct {
 	jobs    []*Job // running objectives
 	nextJob int
 	ruleJob *Job // job whose rules are being evaluated (membership metrics)
+	xo      xoState
 
 	lastContact int // last tick Sensors held a contact
 	lastScan    int // last tick Sensors pulsed
@@ -155,6 +156,8 @@ func NewScenario(slug string, role Role, seed uint64) (*Game, error) {
 	}
 	g.refreshReports()
 	g.history.record(g)
+	g.xo.phase = g.judgePhase()
+	g.offerOptions(false)
 	return g, nil
 }
 
@@ -259,6 +262,7 @@ func (g *Game) step() []Role {
 	}
 	g.history.record(g)
 	g.checkOutcome()
+	g.updateXO()
 	if g.OnTick != nil {
 		g.OnTick()
 	}

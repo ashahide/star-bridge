@@ -168,6 +168,7 @@ func (d *OrderDef) describe(v []Value) string {
 type Order struct {
 	Def     *OrderDef
 	Args    []Value
+	Job     int  // job that issued it (Auto orders), 0 if none
 	Station Role // who carries it out
 	Issued  int  // tick issued
 	Started int  // tick started (-1 while queued)

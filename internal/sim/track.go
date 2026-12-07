@@ -91,3 +91,12 @@ func (tr *Track) Quality() float64 {
 	q := 1 - (math.Log10(math.Max(tr.PosSigma(), 10))-1)/4
 	return Clamp(q, 0, 1)
 }
+
+// WithSigma returns a copy with the given per-axis position and velocity
+// uncertainty (for "what if we had a better track" estimates).
+func (tr *Track) WithSigma(pos, vel float64) *Track {
+	c := tr.Clone()
+	cv := cov2{pp: pos * pos, vv: vel * vel}
+	c.cx, c.cy = cv, cv
+	return c
+}

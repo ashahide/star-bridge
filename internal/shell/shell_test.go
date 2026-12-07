@@ -482,3 +482,22 @@ func TestROEUnderTactical(t *testing.T) {
 		}
 	}
 }
+
+func TestXOOptionsFromShell(t *testing.T) {
+	s := newTest(game.Captain)
+	out := text(s.Exec("xo"))
+	if !strings.Contains(out, "PHASE") || !strings.Contains(out, "1 ") {
+		t.Fatalf("xo:\n%s", out)
+	}
+	first := s.Game.XOOptions()[0]
+	out = text(s.Exec("1"))
+	if !strings.Contains(out, first.Commands) || !strings.Contains(out, "Expect") {
+		t.Errorf("choosing 1 should echo and run %q:\n%s", first.Commands, out)
+	}
+	if e := firstError(s.Exec("8")); e == "" {
+		t.Error("option 8 should be refused")
+	}
+	if out := text(s.Exec("forecast")); !strings.Contains(out, "End of tick") {
+		t.Errorf("forecast:\n%s", out)
+	}
+}

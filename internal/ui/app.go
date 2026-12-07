@@ -53,6 +53,10 @@ type Model struct {
 	paneShown, panePrev [shell.MaxPanes]paneText
 
 	menu completion // the Tab completion menu
+
+	// flipTop shows the forecast in place of the dashboard on consoles too
+	// small for both (Ctrl+F).
+	flipTop bool
 }
 
 // completion is the Tab menu: what can go in the word being typed.
@@ -92,7 +96,11 @@ func New(g *game.Game) *Model {
 	}
 	m.println(shell.Info, "Type 'help' for commands, 'manual' for the manual, Tab for a menu, Esc for the menu screen.")
 	if g.Role == game.Captain {
-		m.println(shell.Info, "Officers only react on their own. Give objectives: sens | ew find, sens | tac | helm attack (help task).")
+		m.println(shell.Info, "Officers only react on their own. Your XO offers numbered options at each turn of the fight: type the number,")
+		m.println(shell.Info, "or give your own objectives (sens | ew find). The FORECAST shows what happens next tick.")
+		for _, l := range g.XOLines() {
+			m.println(shell.Info, "XO "+l)
+		}
 	}
 	m.println(shell.Info, "Time only moves when you 'execute' (until something happens) or 'execute -n N' (N ticks).")
 	for _, e := range g.DrainLog() {
@@ -253,6 +261,8 @@ func (m *Model) handleKey(k tea.KeyPressMsg) tea.Cmd {
 		m.scroll = max(0, m.scroll-m.outputHeight()/2)
 	case "ctrl+l":
 		m.output = nil
+	case "ctrl+f":
+		m.flipTop = !m.flipTop
 	default:
 		if k.Text != "" {
 			m.input.Insert(k.Text)
@@ -373,6 +383,7 @@ type layout struct {
 	paneW []int
 	paneH []int // outer heights (side) or one shared row height
 	rowH  int   // outer height of the pane row (row layout)
+	top   int   // where the forecast goes (topSide, topStack, topNone)
 	bodyH int   // height between header and command bar
 }
 
@@ -384,42 +395,155 @@ const wideLayout = 120
 func (m *Model) layout() layout {
 	l := layout{mainW: m.width, panes: m.shell.OpenPanes()}
 	l.bodyH = m.height - 1 - (commandLines + 2)
-	logOuter := l.bodyH - (dashboardLines + 2)
+	wide := m.width >= wideLayout
 	// Panes need room: at least 3 rows each beside the log, or a 4-row strip
 	// above a 3-row log. Without it they wait (still open) for a bigger console.
-	if m.width >= wideLayout {
+	if wide {
 		l.panes = l.panes[:min(len(l.panes), l.bodyH/3)]
-	} else if logOuter-4 < 3 {
-		l.panes = nil
-	}
-	n := len(l.panes)
-	switch {
-	case n == 0:
-	case m.width >= wideLayout:
-		l.side = true
-		pw := max(40, min(80, m.width*45/100))
-		l.mainW = m.width - pw
-		for i := range n {
-			l.paneW = append(l.paneW, pw)
-			h := l.bodyH / n
-			if i == n-1 {
-				h = l.bodyH - h*(n-1)
+		if n := len(l.panes); n > 0 {
+			l.side = true
+			pw := max(40, min(80, m.width*45/100))
+			l.mainW = m.width - pw
+			for i := range n {
+				l.paneW = append(l.paneW, pw)
+				h := l.bodyH / n
+				if i == n-1 {
+					h = l.bodyH - h*(n-1)
+				}
+				l.paneH = append(l.paneH, h)
 			}
-			l.paneH = append(l.paneH, h)
 		}
-	default:
-		l.rowH = min(17, logOuter/2+1, logOuter-3)
-		logOuter -= l.rowH
-		for i := range n {
-			w := m.width / n
-			if i == n-1 {
-				w = m.width - w*(n-1)
+	}
+	l.top = m.topMode(l.mainW)
+	logOuter := l.bodyH - m.topHeight(l.top)
+	if !wide && len(l.panes) > 0 {
+		if logOuter-4 < 3 {
+			l.panes = nil
+		} else {
+			n := len(l.panes)
+			l.rowH = min(17, logOuter/2+1, logOuter-3)
+			logOuter -= l.rowH
+			for i := range n {
+				w := m.width / n
+				if i == n-1 {
+					w = m.width - w*(n-1)
+				}
+				l.paneW = append(l.paneW, w)
 			}
-			l.paneW = append(l.paneW, w)
 		}
 	}
 	l.logH = max(1, logOuter-2)
 	return l
+}
+
+// Where the forecast goes: beside the dashboard on wide consoles, under it
+// on tall ones, otherwise only via the forecast command or a pane.
+const (
+	topSide = iota
+	topStack
+	topNone
+)
+
+const (
+	forecastWide  = 110 // main column width for side-by-side
+	forecastTall  = 32  // console height for stacking
+	forecastLines = 5   // inner lines of a stacked forecast
+)
+
+func (m *Model) topMode(mainW int) int {
+	switch {
+	case mainW >= forecastWide:
+		return topSide
+	case m.height >= forecastTall:
+		return topStack
+	}
+	return topNone
+}
+
+// topInner is the dashboard's inner height.
+func (m *Model) topInner() int {
+	if m.height >= 38 {
+		return dashboardLines + 2
+	}
+	return dashboardLines
+}
+
+func (m *Model) topHeight(mode int) int {
+	h := m.topInner() + 2
+	if mode == topStack {
+		h += forecastLines + 2
+	}
+	return h
+}
+
+// viewTop is the dashboard and the forecast.
+func (m *Model) viewTop(width, mode int) string {
+	inner := m.topInner()
+	switch mode {
+	case topSide:
+		dw := width * 52 / 100
+		return lipgloss.JoinHorizontal(lipgloss.Top, m.viewDashboard(dw, inner), m.viewForecast(width-dw, inner))
+	case topStack:
+		return lipgloss.JoinVertical(lipgloss.Left, m.viewDashboard(width, inner), m.viewForecast(width, forecastLines))
+	}
+	if m.flipTop {
+		return m.viewForecast(width, inner)
+	}
+	return m.viewDashboard(width, inner)
+}
+
+// viewForecast shows what happens at the end of the next tick, threats
+// first, each of our stations tagged YOU / JOB n / AUTO.
+func (m *Model) viewForecast(width, inner int) string {
+	g := m.game
+	fl := g.Forecast()
+	var lines []string
+	for _, f := range fl {
+		lines = append(lines, renderForecast(f, width-4)...)
+	}
+	title := fmt.Sprintf("FORECAST · end of T+%03d", g.Tick+1)
+	if m.flipTop && m.layout().top == topNone {
+		title += " · ^F reports"
+	}
+	if len(lines) > inner {
+		title += fmt.Sprintf(" · +%d more (fc)", len(lines)-inner)
+		lines = lines[:inner]
+	}
+	return panel(title, strings.Join(lines, "\n"), width, inner)
+}
+
+// renderForecast styles one forecast line, wrapped to width with the text
+// column kept aligned.
+func renderForecast(f game.ForecastLine, width int) []string {
+	tagStyle := styleDim
+	switch {
+	case f.Tag == game.TagYou:
+		tagStyle = lipgloss.NewStyle().Foreground(colAmber).Bold(true)
+	case strings.HasPrefix(f.Tag, "JOB"):
+		tagStyle = lipgloss.NewStyle().Foreground(colAccent).Bold(true)
+	}
+	tag := ""
+	if f.Tag != "" {
+		tag = f.Tag
+	}
+	text := styleInfo
+	switch {
+	case f.Level >= game.Warning:
+		text = styleError
+	case f.Level >= game.Caution:
+		text = styleEvent
+	case f.Enemy:
+		text = lipgloss.NewStyle().Foreground(colCaution)
+	case f.Who == "XO":
+		text = lipgloss.NewStyle().Foreground(colAccent)
+	}
+	const indent = 12 // "JOB 12 SENS "
+	parts := wrapLine(f.Text, max(10, width-indent))
+	out := []string{tagStyle.Render(fmt.Sprintf("%-6s", tag)) + " " + styleDim.Render(fmt.Sprintf("%-4s", f.Who)) + " " + text.Render(parts[0])}
+	for _, p := range parts[1:] {
+		out = append(out, strings.Repeat(" ", indent)+text.Render(strings.TrimLeft(p, " ")))
+	}
+	return out
 }
 
 func (m *Model) outputHeight() int { return m.layout().logH }
@@ -433,7 +557,7 @@ func (m *Model) render() string {
 			m.width, m.height, minWidth, minHeight)
 	}
 	l := m.layout()
-	main := []string{m.viewDashboard(l.mainW)}
+	main := []string{m.viewTop(l.mainW, l.top)}
 	if len(l.panes) > 0 && !l.side {
 		var row []string
 		for i, p := range l.panes {
@@ -583,11 +707,14 @@ func panel(title, body string, width, innerHeight int) string {
 	return box
 }
 
-func (m *Model) viewDashboard(width int) string {
+func (m *Model) viewDashboard(width, inner int) string {
 	g := m.game
 	title := "STATION REPORTS"
 	if g.Role != game.Captain {
 		title = strings.ToUpper(g.Role.String()) + " CONSOLE"
+	}
+	if m.layout().top == topNone {
+		title += " · ^F forecast"
 	}
 	var lines []string
 	texts := g.Dashboard(g.Role)
@@ -599,10 +726,10 @@ func (m *Model) viewDashboard(width int) string {
 		lines = append(lines, st.Render(l))
 	}
 	m.dashShown = texts
-	if len(lines) > dashboardLines {
-		lines = lines[:dashboardLines]
+	if len(lines) > inner {
+		lines = lines[:inner]
 	}
-	return panel(title, strings.Join(lines, "\n"), width, dashboardLines)
+	return panel(title, strings.Join(lines, "\n"), width, inner)
 }
 
 func (m *Model) viewOutput(width, h int) string {

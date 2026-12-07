@@ -625,56 +625,81 @@ func (g *Game) runDoctrine() {
 	if g.Over() {
 		return
 	}
-	defer func() { g.ruleJob = nil }()
 	for r := Helm; r < NumRoles; r++ {
 		st := g.stations[r]
-		job := g.JobOf(r)
-		g.ruleJob = job
-		if job != nil && !g.Autonomous(r) && r != Captain {
+		if job := g.JobOf(r); job != nil && !g.Autonomous(r) {
+			g.ruleJob = job
 			g.cueManned(job, r)
+			g.ruleJob = nil
 			continue
 		}
 		if !g.Autonomous(r) || st.current != nil || len(st.queue) > 0 {
 			continue
 		}
-		// A job replaces the station's posture while it runs.
-		p, _ := FindPosture(r, st.posture)
-		label, rules := p.Name, p.Rules
-		if job != nil {
-			label, rules = job.Objective.Name, g.jobRules(job, r)
+		pl := g.plan(r)
+		if pl.Def != nil {
+			g.logRoutine(r, "%s (%s): %s: %s.", r.Short(), pl.Label, pl.Def.describe(pl.Args), pl.Rule.Why)
+			jobID := 0
+			if pl.Job != nil {
+				jobID = pl.Job.ID
+			}
+			g.enqueue(&Order{Def: pl.Def, Args: pl.Args, Station: r, Issued: g.Tick, Started: -1, Auto: true, Job: jobID})
+			if pl.Job != nil && pl.Rule.Tell != "" {
+				g.tell(pl.Job, r, pl.Rule.Tell)
+			}
 		}
-		blocked := ""
-		for _, rule := range rules {
-			if !rule.holds(g) {
-				continue
+		if pl.Blocked != st.blocked {
+			if pl.Blocked != "" {
+				g.logf(r, Caution, "%s (%s) %s.", r.Short(), pl.Label, pl.Blocked)
 			}
-			d, v, err := resolve(g, r, rule.Do)
-			if err != nil {
-				continue
-			}
-			if key, ok := settingKey[d.Verb]; ok && st.held[key] {
-				continue
-			}
-			if err := g.Check(d, v); err != nil {
-				if isAuthority(err) && blocked == "" {
-					blocked = fmt.Sprintf("wants to %s (%s), but %v", d.describe(v), rule.Why, err)
-				}
-				continue
-			}
-			g.logRoutine(r, "%s (%s): %s: %s.", r.Short(), label, d.describe(v), rule.Why)
-			g.enqueue(&Order{Def: d, Args: v, Station: r, Issued: g.Tick, Started: -1, Auto: true})
-			if job != nil && rule.Tell != "" {
-				g.tell(job, r, rule.Tell)
-			}
-			break
-		}
-		if blocked != st.blocked {
-			if blocked != "" {
-				g.logf(r, Caution, "%s (%s) %s.", r.Short(), label, blocked)
-			}
-			st.blocked = blocked
+			st.blocked = pl.Blocked
 		}
 	}
+}
+
+// Plan is what an idle officer would do next under their job or posture.
+type Plan struct {
+	Label   string // posture or objective name
+	Job     *Job   // nil: posture
+	Rule    Rule
+	Def     *OrderDef // nil: nothing to do
+	Args    []Value
+	Blocked string // what they want but may not do
+}
+
+// plan evaluates station r's rules without acting (no side effects).
+func (g *Game) plan(r Role) Plan {
+	st := g.stations[r]
+	job := g.JobOf(r)
+	g.ruleJob = job
+	defer func() { g.ruleJob = nil }()
+	p, _ := FindPosture(r, st.posture)
+	pl := Plan{Label: p.Name}
+	rules := p.Rules
+	if job != nil {
+		pl.Label, pl.Job, rules = job.Objective.Name, job, g.jobRules(job, r)
+	}
+	for _, rule := range rules {
+		if !rule.holds(g) {
+			continue
+		}
+		d, v, err := resolve(g, r, rule.Do)
+		if err != nil {
+			continue
+		}
+		if key, ok := settingKey[d.Verb]; ok && st.held[key] {
+			continue
+		}
+		if err := g.Check(d, v); err != nil {
+			if isAuthority(err) && pl.Blocked == "" {
+				pl.Blocked = fmt.Sprintf("wants to %s (%s), but %v", d.describe(v), rule.Why, err)
+			}
+			continue
+		}
+		pl.Rule, pl.Def, pl.Args = rule, d, v
+		break
+	}
+	return pl
 }
 
 // postureConflicts are known frictions between station postures (design

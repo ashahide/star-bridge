@@ -96,6 +96,21 @@ func registerGlobals(s *Shell) {
 			}
 			return nil
 		}})
+	s.Register(&Command{View: true, Name: "xo", Usage: "xo",
+		Summary: "The XO's read: phase, situation, and your options (type the number to choose)", Run: func(c *Context) error {
+			for _, l := range c.Game.XOLines() {
+				c.Print("%s", l)
+			}
+			return nil
+		}})
+	s.Register(&Command{View: true, Name: "forecast", Aliases: []string{"fc"}, Usage: "forecast",
+		Summary: "What happens at the end of the next tick: our stations (YOU/JOB/AUTO) and the contact, from our sensors", Run: func(c *Context) error {
+			c.Print("End of tick T+%03d (from our sensors and orders):", c.Game.Tick+1)
+			for _, l := range c.Game.ForecastLines() {
+				c.Print("%s", l)
+			}
+			return nil
+		}})
 	s.Register(&Command{Name: "textspeed", Usage: "textspeed [slow|normal|fast|instant]",
 		Summary: "How fast new text types out in the log (Enter on an empty line shows it all)", Run: cmdTextSpeed,
 		Complete: func(*Shell, []string, int) []string { return []string{"slow", "normal", "fast", "instant"} }})

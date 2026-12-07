@@ -307,6 +307,19 @@ func (s *Shell) run(words []string, res *Result) error {
 	if len(words) == 0 {
 		return nil
 	}
+	// "2" picks the XO's option 2.
+	if len(words) == 1 && len(words[0]) == 1 && words[0][0] >= '1' && words[0][0] <= '9' {
+		if s.Game.Role != game.Captain {
+			return fmt.Errorf("the XO's options are the captain's; type a command")
+		}
+		cmds, err := s.Game.ChooseOption(int(words[0][0] - '0'))
+		if err != nil {
+			return err
+		}
+		res.Lines = append(res.Lines, Line{Kind: Echo, Text: "  ⟫ " + cmds})
+		s.execLine(cmds, res, 1)
+		return nil
+	}
 	// "sens | tac | helm attack" is "task attack sens|tac|helm".
 	if strings.Contains(strings.Join(words, " "), "|") {
 		var err error

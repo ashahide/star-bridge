@@ -93,6 +93,9 @@ type Game struct {
 	log     []LogEntry
 	unread  int // entries not yet drained by the UI
 	history History
+
+	lastContact int // last tick Sensors held a contact
+	lastScan    int // last tick Sensors pulsed
 }
 
 // New creates a game for the given role and seed, set in the M2 sandbox: our
@@ -115,9 +118,13 @@ func New(role Role, seed uint64) *Game {
 	g := &Game{
 		Role: role, Seed: seed, ShipName: ship.Name, Scenario: "SANDBOX",
 		TickLimit: 90, World: w, Ship: ship, Alert: Yellow,
+		lastContact: -1000, lastScan: -1000,
 	}
 	for r := range g.stations {
-		g.stations[r] = &station{}
+		g.stations[r] = &station{held: map[string]bool{}}
+		if ps := postures[Role(r)]; len(ps) > 0 {
+			g.stations[r].posture = ps[0].Name
+		}
 	}
 	g.intel.init()
 	ship.ReadinessLoad = g.Alert.readinessLoad()
@@ -212,7 +219,11 @@ func (g *Game) step() []Role {
 	g.Tick = g.World.Tick
 	g.translateEvents(g.World.DrainEvents())
 	g.intel.update(g)
+	if id, _ := g.primaryContact(); id >= 0 {
+		g.lastContact = g.Tick
+	}
 	freed := g.processOrders()
+	g.runDoctrine()
 	g.updateCrew()
 	g.watchdogs()
 	if g.Tick%ReportInterval == 0 {

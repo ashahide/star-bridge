@@ -347,7 +347,27 @@ func argCandidates(s *Shell, d *game.OrderDef, words []string, i int) []string {
 			return out
 		}
 	}
+	if d.Verb == "posture" && i == 1 && len(words) > 0 {
+		return postureNames(words[0])
+	}
 	return a.Enum
+}
+
+// postureNames lists the postures for a station word, or ship postures.
+func postureNames(target string) []string {
+	var out []string
+	if strings.ToLower(target) == "ship" {
+		for _, p := range game.ShipPostures() {
+			out = append(out, p.Name)
+		}
+		return out
+	}
+	if r, err := game.ParseStation(target); err == nil {
+		for _, p := range game.PosturesFor(r) {
+			out = append(out, p.Name)
+		}
+	}
+	return out
 }
 
 // --- Completion and hints -------------------------------------------------

@@ -176,6 +176,8 @@ type Order struct {
 	Relay *Order
 	// Text is filled by orders that produce an answer (queries).
 	Text []string
+	// Auto marks orders an officer issued under doctrine.
+	Auto bool
 }
 
 func (o *Order) String() string {
@@ -192,6 +194,10 @@ func (o *Order) Remaining(now int) int { return max(0, o.Due-now) }
 type station struct {
 	current *Order
 	queue   []*Order
+
+	posture string          // doctrine posture name
+	blocked string          // what doctrine wants but may not do
+	held    map[string]bool // settings fixed by direct order
 }
 
 // duration computes an order's length in ticks at the current alert level.
@@ -262,6 +268,14 @@ func (g *Game) Relay(d *OrderDef, v []Value) (string, error) {
 
 func (g *Game) enqueue(o *Order) (string, error) {
 	st := g.stations[o.Station]
+	if c := st.current; c != nil && c.Auto && !o.Auto {
+		// A direct order always takes priority over doctrine.
+		if cancel, ok := cancelHooks[c.Def.Verb]; ok {
+			cancel(g, c)
+		}
+		st.current = nil
+		g.logf(o.Station, Info, "%s sets aside %s.", o.Station.Short(), c)
+	}
 	if st.current == nil {
 		g.start(o)
 		return fmt.Sprintf("%s: %s, %s.", o.Station.Short(), o, fmtTicks(o.Due-o.Started)), nil
@@ -282,6 +296,9 @@ func (g *Game) start(o *Order) {
 		g.logf(o.Station, Caution, "%s fumbles the order (fatigue): +1 tick", o.Station.Short())
 	}
 	st.current = o
+	if key, ok := settingKey[o.Def.Verb]; ok && !o.Auto && g.Autonomous(o.Station) {
+		st.held[key] = true
+	}
 	if o.Def.Start != nil {
 		o.Def.Start(g, o)
 	}
@@ -307,7 +324,8 @@ func (g *Game) processOrders() []Role {
 					continue
 				}
 				g.start(next)
-			} else {
+			} else if !o.Auto {
+				// Doctrine finishing its own work is not news.
 				freed = append(freed, r)
 			}
 		}

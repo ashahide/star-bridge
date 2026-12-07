@@ -118,6 +118,14 @@ func (g *Game) panelCrew() []string {
 		for _, o := range st.Queue {
 			q = append(q, o.String())
 		}
+		if st.Current != nil && st.Current.Auto {
+			doing += " [doctrine]"
+		}
+		if p := g.PostureOf(r); p != "" {
+			doing = fmt.Sprintf("%-14s %s", strings.ToUpper(p), doing)
+		} else if r != Captain {
+			doing = fmt.Sprintf("%-14s %s", "(you)", doing)
+		}
 		line := fmt.Sprintf("%-5s %s", r.Short(), doing)
 		if len(q) > 0 {
 			line += "; then " + strings.Join(q, ", ")

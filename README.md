@@ -6,7 +6,7 @@ Star Bridge is a turn-based, text-driven bridge simulator. You play one bridge p
 
 Time moves in discrete **ticks**, and every decision costs some. Stations can only do one thing at a time, information is never free, and each officer sees more of their own domain than the captain ever will. The captain's job is to synthesize conflicting reports into good decisions before the clock runs out.
 
-> **Status: early development (milestone M2).** The physics, every station's command set, captain relays, reports and queries all work in a sandbox encounter. Crew doctrine, the enemy AI and real scenarios come next. See the [design document](docs/DESIGN.md) and its roadmap.
+> **Status: early development (milestone M3).** The physics, every station's command set, captain relays, reports, queries and crew doctrine (officers acting on their own postures) all work in a sandbox encounter. The enemy AI and real scenarios come next. See the [design document](docs/DESIGN.md) and its roadmap.
 
 ## Install
 

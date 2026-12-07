@@ -16,9 +16,10 @@ import (
 var onOff = Arg{Name: "state", Enum: []string{"on", "off"}}
 
 var (
-	errWeaponsHold = errors.New("weapons are on HOLD (captain: roe free)")
-	errEMCON       = errors.New("EMCON is in force: no emissions")
-	errNoContact   = errors.New("no contact tracked")
+	errWeaponsHold   = errors.New("weapons are on HOLD (captain: roe free)")
+	errEMCON         = errors.New("EMCON is in force: no emissions")
+	errNoContact     = errors.New("no contact tracked")
+	errNeedsOverride = errors.New("over 100% requires the captain's override authorization")
 )
 
 var orderDefs []*OrderDef
@@ -259,7 +260,7 @@ func engineeringOrders() {
 			case g.Ship.Scrammed:
 				return errors.New("reactor is scrammed: restart it first")
 			case v[0].N > 100 && !g.Ship.Override:
-				return errors.New("over 100% requires the captain's override authorization")
+				return errNeedsOverride
 			}
 			return nil
 		},
@@ -348,7 +349,7 @@ func sensorsOrders() {
 			}
 			return nil
 		},
-		Start: func(g *Game, _ *Order) { g.Ship.ActivePulse = true },
+		Start: func(g *Game, _ *Order) { g.Ship.ActivePulse, g.lastScan = true, g.Tick },
 	})
 	toggle(Sensors, "active", "Continuous active radar: great track, we are a lighthouse",
 		func(g *Game, on bool) error {

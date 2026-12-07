@@ -79,5 +79,17 @@ func StationSheet(st, viewer Role) []string {
 	for _, p := range PanelsFor(st) {
 		out = append(out, Entry(p.Name, "", p.Summary)...)
 	}
+	if viewer == Captain || viewer == Neutral {
+		out = append(out, fmt.Sprintf("Postures (captain: posture %s <name>; 'doctrine %s' for the rules):", at, at))
+	} else {
+		out = append(out, fmt.Sprintf("Postures ('doctrine %s' for the rules):", at))
+	}
+	for i, p := range PosturesFor(st) {
+		name := p.Name
+		if i == 0 {
+			name += " *"
+		}
+		out = append(out, Entry(name, "", p.Summary)...)
+	}
 	return out
 }

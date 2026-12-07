@@ -4,6 +4,7 @@
 package manual
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/ashahide/star-bridge/internal/game"
@@ -22,6 +23,7 @@ func Chapters() []Chapter {
 		text("quickstart", "Quick start", quickstart),
 		text("time", "Time, ticks and orders", timeText),
 		text("captain", "Commanding the ship", captainText),
+		{Slug: "doctrine", Title: "Crew doctrine and postures", Lines: doctrineChapter},
 	}
 	for st := game.Helm; st < game.NumRoles; st++ {
 		out = append(out, stationChapter(st))
@@ -121,6 +123,56 @@ emitters. Decoys pull enemy tracks and missile seekers away from the ship.
 Signal analysis estimates how well the enemy is tracking us.`,
 }
 
+func doctrineChapter() []string {
+	out := strings.Split(strings.TrimSpace(doctrineText), "\n")
+	for st := game.Helm; st < game.NumRoles; st++ {
+		out = append(out, "", strings.ToUpper(st.String()))
+		for i, p := range game.PosturesFor(st) {
+			lines := game.PostureLines(st, p)
+			if i == 0 {
+				lines[0] += " (default)"
+			}
+			out = append(out, lines...)
+		}
+	}
+	out = append(out, "", "SHIP-WIDE POSTURES (posture ship <name>, 2 ticks)")
+	for _, p := range game.ShipPostures() {
+		var set []string
+		for r := game.Helm; r < game.NumRoles; r++ {
+			set = append(set, strings.ToLower(r.Short())+" "+p.Set[r])
+		}
+		out = append(out, fmt.Sprintf("  %-11s %s", p.Name, p.Summary), "              "+strings.Join(set, ", "))
+	}
+	return out
+}
+
+const doctrineText = `
+Every station you are not manning has an officer. When they are idle they
+follow their POSTURE: an ordered list of rules. The first rule whose
+conditions hold, and whose order is allowed, is carried out, with the same
+time cost as if you had ordered it. The log shows each one:
+  ENG (balanced): radiators deploy: coolant high.
+
+AUTHORITY
+Doctrine never exceeds your authorizations: no firing under weapons HOLD,
+no reactor over 100% without override, no emissions under EMCON. When an
+officer wants to and can't, they say so once and put it in their report.
+
+YOUR ORDERS COME FIRST
+A direct order sets aside whatever the officer was doing. Settings you
+order directly (reactor, radiators, throttle, radar, jamming...) are HELD:
+doctrine leaves them alone until you set that station's posture again.
+
+POSTURES ARE BLIND
+Each posture optimizes one thing and ignores the rest. Cold-running
+Engineering starves an aggressive Tactical; full-picture Sensors fights
+stealthy EW. Reports flag these conflicts. Weighing them is your job.
+
+  doctrine                  who is on which posture
+  doctrine eng              Engineering's current rules
+  posture eng cold-running  change it (captain, 1 tick)
+  posture ship defense      change everyone (captain, 2 ticks)`
+
 func stationChapter(st game.Role) Chapter {
 	return Chapter{
 		Slug:  strings.ToLower(st.Short()),
@@ -194,6 +246,7 @@ Weighing those is your job.
 
 EVERYTHING COSTS YOUR TIME
   @station order    relay an order: 1 tick of yours, then the station's time
+  posture st name   change an officer's doctrine (1 tick; ship: 2 ticks)
   report            fresh reports from everyone (1 tick)
   ask st topic      a specific answer (1 tick)      e.g. ask helm cpa
   briefing st       a station's full detail and advice (2 ticks)

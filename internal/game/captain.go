@@ -38,7 +38,61 @@ func stationOf(s string) Role {
 	return r
 }
 
+// postureTarget is a station or the whole ship.
+var postureTarget = Arg{Name: "station", Enum: []string{"helm", "tac", "eng", "sens", "ew", "ship"}}
+
+// resolvePosture validates a posture order: (station, posture name).
+func (g *Game) resolvePosture(target, name string) (map[Role]string, error) {
+	if target == "ship" {
+		sp, err := findShipPosture(name)
+		if err != nil {
+			return nil, err
+		}
+		return sp.Set, nil
+	}
+	r := stationOf(target)
+	if !g.Autonomous(r) {
+		return nil, fmt.Errorf("%s is manned by you", r)
+	}
+	p, err := FindPosture(r, name)
+	if err != nil {
+		return nil, err
+	}
+	return map[Role]string{r: p.Name}, nil
+}
+
 func captainOrders() {
+	def(&OrderDef{
+		Verb: "posture", Role: Captain, Captain: true, Summary: "Set a station's doctrine posture, or the whole ship's (2 ticks)",
+		Args: []Arg{postureTarget, {Name: "posture", Free: true}},
+		Physical: func(_ *Game, v []Value) int {
+			if v[0].S == "ship" {
+				return 2
+			}
+			return 1
+		},
+		Check: func(g *Game, v []Value) error {
+			_, err := g.resolvePosture(v[0].S, v[1].S)
+			return err
+		},
+		Complete: func(g *Game, o *Order) {
+			set, err := g.resolvePosture(o.Args[0].S, o.Args[1].S)
+			if err != nil {
+				return
+			}
+			if o.Args[0].S == "ship" {
+				sp, _ := findShipPosture(o.Args[1].S)
+				g.logf(Captain, Info, "Captain: ship posture %s.", strings.ToUpper(sp.Name))
+			}
+			for r := Helm; r < NumRoles; r++ {
+				if name, ok := set[r]; ok && g.Autonomous(r) {
+					g.setPosture(r, name)
+					g.logf(r, Info, "%s: posture %s, aye.", r.Short(), strings.ToUpper(name))
+				}
+			}
+		},
+		Describe: func(v []Value) string { return "posture " + v[0].S + " " + v[1].S },
+	})
 	def(&OrderDef{
 		Verb: "alert", Role: Captain, Captain: true, Base: 1, Summary: "Set alert condition (red: faster crew, more power, fatigue)",
 		Args: []Arg{{Name: "condition", Enum: []string{"green", "yellow", "red"}}},

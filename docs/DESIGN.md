@@ -477,7 +477,7 @@ docs/                  this document, model notes, scenario authoring guide
 | **M0 Scaffold** ✅ | Module, CI, README, this doc, empty UI with header / output / prompt |
 | **M1 Physics core** ✅ | Per-tick ship update, power bus, thermal, detection, tracks, gravity bodies and occlusion, world tick, plus tests |
 | **M2 Decision layer + shell** ✅ | Orders, captain and station busy model and queues, advance modes, log, reports, queries; command parser, registry, role permissions, global commands, completion |
-| **M3 Crew doctrine** | Posture rule engine, default and optimized postures, ship-wide postures |
+| **M3 Crew doctrine** ✅ | Posture rule engine, default and optimized postures, ship-wide postures |
 | **M4 Playable slice** | Captain role end to end, station roles playable, Picket Duty, enemy AI, win/lose |
 | **M5 Balance** | Headless bot runs, tuning against the calibration targets above |
 | **M6 Depth** | Named officers and traits, more one-off scenarios, scenario authoring guide |
@@ -503,6 +503,9 @@ docs/                  this document, model notes, scenario authoring guide
 | D12 | The simulation is fully discretized: one explicit update rule per quantity per tick (Δt = 10 s). No ODE integration and no substeps | 2026-12-06 |
 | D13 | Order timing: settings and toggles (throttle, reactor, jam, alert, fire, decoy, …) take effect when the order **starts**, and the station stays busy for the duration. Physical work (radiators, repairs, FC lock, hand-off, analysis, reactor restart) takes effect when it **completes**. Captain relays deliver the order at the end of the captain's tick | 2026-12-06 |
 | D14 | Until the AI captain exists (M7), a player in a station role sails under standing orders: weapons free | 2026-12-06 |
+| D15 | A direct order on a *setting* (reactor, radiators, throttle, course, radar, jamming, EMCON, FC radar, …) is **held**: doctrine leaves it alone until the captain sets that station's posture again. Actions (fire, repair, scan, …) are not held. A direct order preempts any doctrine order in progress. `execute` does not stop for doctrine's own work | 2026-12-06 |
+| D16 | Doctrine rules are data: `If` (space-separated conditions over named, knowledge-only metrics, e.g. `coolant>1050 !radiators`), `Do` (an order line, with `{param}` placeholders) and `Why`. The station the player mans runs no doctrine | 2026-12-06 |
+| D17 | One time command, `execute` (alias `x`): bare runs until something needs the player; `-n N` runs exactly N ticks. Replaces `wait`/`next` | 2026-12-06 |
 
 ## 12. Open questions
 

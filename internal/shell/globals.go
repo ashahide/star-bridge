@@ -49,6 +49,17 @@ func registerGlobals(s *Shell) {
 		}
 		return nil
 	}})
+	s.Register(&Command{Name: "doctrine", Usage: "doctrine [station|ship] [posture]",
+		Summary: "Crew postures: who is on what, and the rules each officer follows", Run: cmdDoctrine,
+		Complete: func(_ *Shell, words []string, i int) []string {
+			if i == 0 {
+				return []string{"helm", "tac", "eng", "sens", "ew", "ship"}
+			}
+			if i == 1 && len(words) > 0 {
+				return postureNames(words[0])
+			}
+			return nil
+		}})
 	s.Register(&Command{Name: "manual", Aliases: []string{"man"}, Usage: "manual [chapter]",
 		Summary: "Open the manual (chapters: " + strings.Join(manual.Slugs(), ", ") + ")", Run: cmdManual,
 		Complete: func(*Shell, []string, int) []string { return manual.Slugs() }})
@@ -158,6 +169,77 @@ func stationWord(w string) (game.Role, bool) {
 		}
 	}
 	return 0, false
+}
+
+func cmdDoctrine(c *Context) error {
+	g := c.Game
+	if len(c.Args) == 0 {
+		c.Print("Crew postures (doctrine runs whenever an officer is idle):")
+		for r := game.Helm; r < game.NumRoles; r++ {
+			cur := g.PostureOf(r)
+			var names []string
+			for _, p := range game.PosturesFor(r) {
+				n := p.Name
+				if n == cur {
+					n = "[" + strings.ToUpper(n) + "]"
+				}
+				names = append(names, n)
+			}
+			line := strings.Join(names, "  ")
+			if cur == "" {
+				line = "manned by you"
+			}
+			c.Print("  %-5s %s", strings.ToLower(r.Short()), line)
+			if b := g.Blocked(r); b != "" {
+				c.Print("        blocked: %s", b)
+			}
+		}
+		var ship []string
+		for _, p := range game.ShipPostures() {
+			ship = append(ship, p.Name)
+		}
+		c.Print("  ship  %s", strings.Join(ship, "  "))
+		c.Print("'doctrine eng' shows Engineering's rules; 'doctrine eng cold' a posture's rules; 'doctrine ship'.")
+		if g.Role == game.Captain {
+			c.Print("Change with: posture <station> <name> (1 tick), posture ship <name> (2 ticks).")
+		}
+		return nil
+	}
+	if strings.ToLower(c.Args[0]) == "ship" {
+		for _, p := range game.ShipPostures() {
+			var set []string
+			for r := game.Helm; r < game.NumRoles; r++ {
+				set = append(set, strings.ToLower(r.Short())+"="+p.Set[r])
+			}
+			c.Print("%-11s %s", p.Name, p.Summary)
+			c.Print("            %s", strings.Join(set, " "))
+		}
+		return nil
+	}
+	r, err := game.ParseStation(c.Args[0])
+	if err != nil {
+		return err
+	}
+	if len(c.Args) == 1 {
+		for _, l := range g.DoctrineLines(r) {
+			c.Print("%s", l)
+		}
+		c.Print("Other postures:")
+		for _, p := range game.PosturesFor(r) {
+			if p.Name != g.PostureOf(r) {
+				c.Print("  %-15s %s", p.Name, p.Summary)
+			}
+		}
+		return nil
+	}
+	p, err := game.FindPosture(r, strings.ToLower(c.Args[1]))
+	if err != nil {
+		return err
+	}
+	for _, l := range game.PostureLines(r, p) {
+		c.Print("%s", l)
+	}
+	return nil
 }
 
 func cmdManual(c *Context) error {

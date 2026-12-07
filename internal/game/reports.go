@@ -48,7 +48,29 @@ func (g *Game) makeReport(r Role) Report {
 		rep = g.ewReport()
 	}
 	rep.Station, rep.Tick = r, g.Tick
+	g.doctrineReport(r, &rep)
 	return rep
+}
+
+// doctrineReport adds the officer's posture, anything doctrine is held back
+// from doing, and posture conflicts (design §4.7).
+func (g *Game) doctrineReport(r Role, rep *Report) {
+	if !g.Autonomous(r) {
+		return
+	}
+	line := "Posture " + strings.ToUpper(g.PostureOf(r))
+	if h := g.Held(r); len(h) > 0 {
+		line += "; holding your " + strings.Join(h, ", ")
+	}
+	rep.Figures = append(rep.Figures, line)
+	if b := g.Blocked(r); b != "" {
+		raise(&rep.Level, Caution)
+		rep.Figures = append(rep.Figures, "Doctrine "+b)
+	}
+	for _, c := range g.postureConflicts()[r] {
+		raise(&rep.Level, Caution)
+		rep.Figures = append(rep.Figures, "Conflict: "+c)
+	}
 }
 
 func raise(l *Level, to Level) {

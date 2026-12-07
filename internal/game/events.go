@@ -81,6 +81,12 @@ func (g *Game) translateEvents(evs []sim.Event) {
 		case sim.EvShipDestroyed:
 			if e.Ship != me && g.Ship.Tracks[e.Ship] != nil {
 				g.logf(Sensors, Warning, "SENS: contact %s has broken up!", Designation(e.Ship))
+				// A wreck is no longer a contact: drop it everywhere.
+				delete(g.Ship.Tracks, e.Ship)
+			}
+			if e.Ship != me && g.Ship.FCTarget == e.Ship && g.Ship.FCTrack != nil {
+				g.Ship.FCTrack, g.Ship.FCLock = nil, false
+				g.logf(Tactical, Info, "TAC: target destroyed. Fire control clear.")
 			}
 		}
 	}

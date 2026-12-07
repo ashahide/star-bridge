@@ -198,6 +198,7 @@ type station struct {
 	posture string          // doctrine posture name
 	blocked string          // what doctrine wants but may not do
 	held    map[string]bool // settings fixed by direct order
+	cue     string          // last job cue given to a player manning it
 }
 
 // duration computes an order's length in ticks at the current alert level.
@@ -257,13 +258,17 @@ func (g *Game) Issue(d *OrderDef, v []Value) (string, error) {
 }
 
 // Relay is the captain ordering a station: the captain spends a tick passing
-// the order, then the station receives it (design §4.1).
+// the order, then the station receives it (design §4.1). A player manning a
+// station relays REQUESTS the same way: a tick of their station's time.
 func (g *Game) Relay(d *OrderDef, v []Value) (string, error) {
+	if d.Role == g.Role {
+		return "", fmt.Errorf("that is your own station: type it directly (%s)", d.Verb)
+	}
 	if err := g.Check(d, v); err != nil {
 		return "", fmt.Errorf("%s reports: %v", d.Role.Short(), err)
 	}
 	inner := &Order{Def: d, Args: v, Station: d.Role, Started: -1}
-	return g.enqueue(&Order{Def: relayDef, Station: Captain, Issued: g.Tick, Started: -1, Relay: inner})
+	return g.enqueue(&Order{Def: relayDef, Station: g.Role, Issued: g.Tick, Started: -1, Relay: inner})
 }
 
 func (g *Game) enqueue(o *Order) (string, error) {

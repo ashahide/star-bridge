@@ -11,6 +11,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ashahide/star-bridge/internal/game"
 	"github.com/ashahide/star-bridge/internal/shell"
@@ -50,7 +51,19 @@ type Model struct {
 	// last command was entered. Lines that differ now are highlighted.
 	dashShown, dashPrev []string
 	paneShown, panePrev [shell.MaxPanes]paneText
+
+	menu completion // the Tab completion menu
 }
+
+// completion is the Tab menu: what can go in the word being typed.
+type completion struct {
+	open  bool
+	head  string // input before the word being completed
+	items []shell.MenuItem
+	sel   int
+}
+
+const menuRows = 8 // visible items
 
 // paneText is a pane's rendered text and the command that produced it.
 type paneText struct {
@@ -63,8 +76,8 @@ type streamTick struct{}
 
 const (
 	streamFrame   = 16 * time.Millisecond
-	streamMaxTime = 2500 * time.Millisecond // long output speeds up to fit
-	linePause     = 8                       // characters' worth of pause per line
+	streamMaxTime = 8 * time.Second // long output speeds up to fit
+	linePause     = 12              // characters' worth of pause per line
 )
 
 func streamCmd() tea.Cmd {
@@ -77,7 +90,10 @@ func New(g *game.Game) *Model {
 	for _, l := range g.Briefing() {
 		m.println(shell.Info, l)
 	}
-	m.println(shell.Info, "Type 'help' for commands, 'manual' for the manual, Esc for the menu.")
+	m.println(shell.Info, "Type 'help' for commands, 'manual' for the manual, Tab for a menu, Esc for the menu screen.")
+	if g.Role == game.Captain {
+		m.println(shell.Info, "Officers only react on their own. Give objectives: sens | ew find, sens | tac | helm attack (help task).")
+	}
 	m.println(shell.Info, "Time only moves when you 'execute' (until something happens) or 'execute -n N' (N ticks).")
 	for _, e := range g.DrainLog() {
 		m.output = append(m.output, shell.Line{Kind: shell.Event, Level: e.Level, Text: fmt.Sprintf("T+%03d %s", e.Tick, e.Text)})
@@ -181,17 +197,28 @@ func (m *Model) handleKey(k tea.KeyPressMsg) tea.Cmd {
 	case "ctrl+c":
 		return tea.Quit
 	case "esc":
+		if m.menu.open {
+			m.menu.open = false
+			return nil
+		}
 		m.request = "menu"
 		return nil
 	case "enter":
+		if m.menu.open {
+			m.acceptMenu()
+			return nil
+		}
 		return m.submit()
 	case "tab":
-		line, cands := m.shell.Complete(m.input.String())
-		m.input.Set(line)
-		if len(cands) > 1 {
-			m.hint = strings.Join(cands, "  ")
+		if m.menu.open {
+			m.moveMenu(1)
 		} else {
-			m.hint = ""
+			m.openMenu()
+		}
+		return nil
+	case "shift+tab":
+		if m.menu.open {
+			m.moveMenu(-1)
 		}
 		return nil
 	case "backspace":
@@ -209,8 +236,16 @@ func (m *Model) handleKey(k tea.KeyPressMsg) tea.Cmd {
 	case "ctrl+u":
 		m.input.KillLine()
 	case "up":
+		if m.menu.open {
+			m.moveMenu(-1)
+			return nil
+		}
 		m.input.HistoryPrev(hist)
 	case "down":
+		if m.menu.open {
+			m.moveMenu(1)
+			return nil
+		}
 		m.input.HistoryNext(hist)
 	case "pgup":
 		m.scroll += m.outputHeight() / 2
@@ -224,7 +259,83 @@ func (m *Model) handleKey(k tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	m.hint = ""
+	if m.menu.open {
+		m.refreshMenu()
+	}
 	return nil
+}
+
+// openMenu completes the word being typed: a single match is filled in
+// directly; several open the menu.
+func (m *Model) openMenu() {
+	head, items := m.shell.Menu(m.input.String())
+	switch len(items) {
+	case 0:
+		m.hint = "nothing to complete here"
+	case 1:
+		m.input.Set(head + items[0].Text + " ")
+	default:
+		m.menu = completion{open: true, head: head, items: items}
+	}
+}
+
+// refreshMenu re-filters the open menu as the player types.
+func (m *Model) refreshMenu() {
+	head, items := m.shell.Menu(m.input.String())
+	if len(items) == 0 {
+		m.menu.open = false
+		return
+	}
+	m.menu.head, m.menu.items = head, items
+	m.menu.sel = min(m.menu.sel, len(items)-1)
+}
+
+func (m *Model) moveMenu(d int) {
+	n := len(m.menu.items)
+	m.menu.sel = (m.menu.sel + d + n) % n
+}
+
+// acceptMenu puts the selected item in the command line and, if the next
+// word has choices too, opens the menu for it.
+func (m *Model) acceptMenu() {
+	it := m.menu.items[m.menu.sel]
+	m.input.Set(m.menu.head + it.Text + " ")
+	m.menu.open = false
+	if head, items := m.shell.Menu(m.input.String()); len(items) > 1 {
+		m.menu = completion{open: true, head: head, items: items}
+	}
+}
+
+// viewMenu draws the completion menu box.
+func (m *Model) viewMenu() (box string, w, h int) {
+	items := m.menu.items
+	first := max(0, min(m.menu.sel-menuRows/2, len(items)-menuRows))
+	last := min(len(items), first+menuRows)
+	textW := 0
+	for _, it := range items {
+		textW = max(textW, lipgloss.Width(it.Text))
+	}
+	w = min(m.width-2, max(40, textW+60))
+	inner := w - 4
+	var lines []string
+	for i := first; i < last; i++ {
+		it := items[i]
+		name := fmt.Sprintf(" %-*s  ", textW, it.Text)
+		desc := ansi.Truncate(it.Desc, max(0, inner-lipgloss.Width(name)), "…")
+		if i == m.menu.sel {
+			row := name + desc
+			row += strings.Repeat(" ", max(0, inner-lipgloss.Width(row)))
+			lines = append(lines, styleSelected.UnsetPadding().Render(row))
+		} else {
+			lines = append(lines, base.Bold(true).Render(name)+styleDim.Render(desc))
+		}
+	}
+	title := fmt.Sprintf("COMPLETE · %d/%d · Tab/↑↓ move · ⏎ pick · Esc close", m.menu.sel+1, len(items))
+	if lipgloss.Width(title)+6 > w {
+		title = fmt.Sprintf("%d/%d", m.menu.sel+1, len(items))
+	}
+	h = len(lines) + 2
+	return panel(title, strings.Join(lines, "\n"), w, len(lines)), w, h
 }
 
 func (m *Model) submit() tea.Cmd {
@@ -339,11 +450,20 @@ func (m *Model) render() string {
 		}
 		body = lipgloss.JoinHorizontal(lipgloss.Top, body, lipgloss.JoinVertical(lipgloss.Left, col...))
 	}
-	return lipgloss.JoinVertical(lipgloss.Left,
+	screen := lipgloss.JoinVertical(lipgloss.Left,
 		m.viewHeader(),
 		body,
 		m.viewCommand(),
 	)
+	if !m.menu.open {
+		return screen
+	}
+	box, _, h := m.viewMenu()
+	y := lipgloss.Height(screen) - (commandLines + 2) - h
+	return lipgloss.NewCompositor(
+		lipgloss.NewLayer(screen),
+		lipgloss.NewLayer(box).X(1).Y(max(1, y)).Z(1),
+	).Render()
 }
 
 // viewPane renders pane i (0-based) at the given outer size. The command
@@ -557,7 +677,7 @@ func (m *Model) viewCommand() string {
 		hint = m.shell.Hint(m.input.String())
 	}
 	if hint == "" {
-		hint = "⏎ execute · Tab complete · ↑↓ history · PgUp/PgDn log · help · manual · Esc menu"
+		hint = "⏎ execute · Tab commands & options · ↑↓ history · PgUp/PgDn log · help · manual · Esc menu"
 		if m.streaming {
 			hint = "⏎ on an empty line shows all the text now · textspeed changes the speed"
 		}

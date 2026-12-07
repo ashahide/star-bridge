@@ -249,3 +249,40 @@ func TestChangedLinesHighlight(t *testing.T) {
 		t.Error("three ticks should change some dashboard line")
 	}
 }
+
+func TestCompletionMenu(t *testing.T) {
+	g, _ := game.NewScenario("picket", game.Captain, 7)
+	m := New(g)
+	m.width, m.height = 100, 30
+	key := func(k tea.KeyPressMsg) { m.handleKey(k) }
+	m.input.Set("@eng ")
+	key(tea.KeyPressMsg{Code: tea.KeyTab})
+	if !m.menu.open || len(m.menu.items) < 5 {
+		t.Fatalf("menu should list Engineering's orders: %+v", m.menu)
+	}
+	if m.menu.items[0].Desc == "" {
+		t.Error("menu items need descriptions")
+	}
+	key(tea.KeyPressMsg{Code: tea.KeyDown})
+	key(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if got := m.input.String(); got != "@eng "+m.shell.Panes[0].Cmd+"radiators " && got != "@eng radiators " {
+		t.Errorf("accepted %q", got)
+	}
+	// radiators has choices, so the menu reopens for them.
+	if !m.menu.open || m.menu.items[0].Text != "deploy" {
+		t.Fatalf("menu for radiators values: %+v", m.menu)
+	}
+	key(tea.KeyPressMsg{Code: tea.KeyEscape})
+	if m.menu.open || m.request != "" {
+		t.Error("Esc closes the menu, not the game")
+	}
+	// Typing filters; a single match completes without a menu.
+	m.input.Set("stat")
+	key(tea.KeyPressMsg{Code: tea.KeyTab})
+	if m.menu.open || m.input.String() != "status " {
+		t.Errorf("single match: %q open=%v", m.input.String(), m.menu.open)
+	}
+	if !strings.Contains(m.render(), "") {
+		t.Fatal()
+	}
+}

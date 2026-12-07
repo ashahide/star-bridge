@@ -59,6 +59,9 @@ func (g *Game) doctrineReport(r Role, rep *Report) {
 		return
 	}
 	line := "Posture " + strings.ToUpper(g.PostureOf(r))
+	if j := g.JobOf(r); j != nil {
+		line = fmt.Sprintf("On job %d: %s (posture %s set aside)", j.ID, j.Pipeline(), strings.ToUpper(g.PostureOf(r)))
+	}
 	if h := g.Held(r); len(h) > 0 {
 		line += "; holding your " + strings.Join(h, ", ")
 	}

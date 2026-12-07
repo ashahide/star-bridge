@@ -11,35 +11,48 @@ Typing, reading, previewing and asking for help never cost time.
 
 THE FIVE COMMANDS TO LEARN FIRST
   help                 what your role can do
-  help eng             everything one station can do (helm tac eng sens ew)
+  help task            objectives: the captain's main tool
   execute  (or  x )    let time run until something needs you
   status               the report board (captain) or your console
-  manual <chapter>     this manual, e.g.  manual heat
+  manual <chapter>     this manual, e.g.  manual objectives
 
-AS CAPTAIN YOU ORDER PEOPLE, NOT MACHINES
-  @sens active on        relay an order to Sensors: turn on active radar
-  @tac fire 2            relay to Tactical: fire two railgun slugs
-  ask eng power-margin   ask Engineering a question (answered next tick)
-  roe free               your own order: allow weapons fire
-  posture ship defense   tell every officer how to behave on their own
+Press Tab at any point for a menu of what can come next.
+
+AS CAPTAIN YOU SET OBJECTIVES, NOT KNOBS
+On their own, your officers only REACT: they keep the plant cool, arm
+point defense when missiles come, drop decoys, hold near the beacon.
+Finding, attacking and evading are OBJECTIVES you give to a group of
+stations, written as a pipeline:
+  sens | ew find              find and identify the contact
+  sens | tac | helm attack    close and kill it
+  ew | helm evade             survive its fire
+  eng | ew | helm hide        go dark
+Stations in a pipeline LINK: they share data and act on each other's
+cues. Sensors piped to Tactical feeds it a fresh track every tick; Helm
+piped to Tactical holds the ship steady when Tactical has a shot.
+  jobs                 what is running        break 2 / break all   stop
+
+YOUR OTHER LEVERS
+  @tac roe free          weapons free: Tactical may fire (attack needs it)
+  @eng reactor 80        a single order to a single station (1 tick)
+  ask tac pk             a question (answered next tick)
+  posture ship defense   how officers react when not on a job
 
 PREVIEW BEFORE YOU COMMIT
 Append ? to see the cost and whether it would be refused:
-  CAPT ⟫ @tac fire 2 ?
-  fire 2: 1 tick (captain relays) + 1 tick at TAC
-    would be refused now: weapons are on HOLD (captain: roe free)
+  CAPT ⟫ sens | tac | helm attack ?
 
 KEEP AN EYE ON THINGS
   pane 1 show map      a live map beside the log, updated every tick
-  pane 2 show crew     who is doing what
+  pane 2 jobs          who is on which job, doing what
 
-Esc opens the menu. Every order costs ticks: the game is about spending
-them well. If you are new, read the next chapter: manual walkthrough.
+Esc opens the menu. If you are new, read the next chapter:
+manual walkthrough.
 
 EXAMPLES
-  x                      run until something happens (max 10 ticks)
+  sens | ew find; x      task Sensors and EW, then let time run
   x -n 3                 run exactly 3 ticks
-  help ask helm          Helm's orders, questions and panels
+  help attack            what each station does on an attack job
   @eng radiators stow ?  what would stowing the radiators cost?
   log --level=warning    only the important log lines`
 
@@ -49,27 +62,27 @@ in detail; the shape of the fight will not.
 
 1. SET UP YOUR SCREEN (free)
   pane 1 show map
-  pane 2 show crew
+  pane 2 jobs
 The map shows you (arrow), the contact (◆) with its uncertainty ring (∘),
-the beacon (⊕) and the moon (░). The crew pane shows each officer's
-posture and what they are doing. Panes update every tick.
+the beacon (⊕) and the moon (░). The jobs pane shows what each tasked
+station is doing. Panes update every tick.
 
-2. LET THE CREW FIND THE CONTACT
+2. FIND THE CONTACT
+  sens | ew find
   x
-Within a few ticks Sensors reports "new contact C1" and time stops: new
-contacts are warnings. Your officers are already working on doctrine:
-Sensors hands the track to Tactical, Tactical locks fire control, Sensors
-starts an analysis. You did not have to order any of it.
+Sensors and EW fuse their data (passive sensitivity doubles). Within a
+few ticks Sensors reports "new contact C1" and time stops: new contacts
+are warnings. Sensors analyzes it; EW works out how well it sees us.
 
 3. DECIDE WHAT YOU ARE WILLING TO DO
-Weapons start on HOLD. Tactical will say when it wants to shoot:
-  TAC (measured) wants to fire 2 (Pk ≥ 50%), but weapons are on HOLD
-  (captain: roe free).
-If you mean to fight, free the weapons early:
-  roe free
-Choose a ship posture. Defense jinks, jams and fires back; attack closes
-and fires early; routine is the balanced default:
-  posture ship defense
+Weapons start on HOLD (the header badge). If you mean to fight, free them:
+  @tac roe free          (or just  roe free ; Tab under @tac lists it)
+Then give the attack. Sensors keeps Tactical's track fresh, Helm closes to
+about 150 km, brakes onto the firing line and holds steady for each shot:
+  sens | tac | helm attack
+Sensors leaves the find job for the attack (a station works one job). EW
+stays on find. You can pipe it into the attack instead to jam their fire
+control, or put it with Helm on evade (Helm too is one job at a time).
 
 4. ASK BEFORE YOU GAMBLE (1 tick each)
   ask sens contact-class        what is it?
@@ -77,29 +90,27 @@ and fires early; routine is the balanced default:
   ask tac pk range=80km         how good would our shot be at 80 km?
 
 5. EXPECT MISSILES
-Around T+25 the raider usually fires a pair of missiles. Point defense,
-decoys and luck decide how many hit. Each hit costs 30% hull. You will see:
+Around T+25 the raider usually fires a pair. Officers react on their own:
   SENS: missile launch detected from C1, inbound!
-  TAC (measured): pd on: missiles inbound.
-  EW (standard): decoy: missiles inbound.
-If PD is not armed yet, arm it yourself:  @tac pd on
+Tactical arms point defense, EW drops a decoy. Each hit costs 30% hull.
 
 6. THE GUN FIGHT
-The raider brakes to hold about 70 km away and fires when its own Pk
-estimate passes 40%. A fire-control lock on us is called out by EW:
-  EW: fire-control lock on us from C1!
-Slugs are coming. Evasive jinks spoil its aim at long range; returning
-fire may make it withdraw (it breaks off below half hull).
+The raider brakes to hold about 70 km away and fires when its Pk passes
+40%. EW calls its fire-control lock:  EW: fire-control lock on us from C1!
+Firing from a burning or jinking ship is up to 4× less accurate: that is
+what Helm in the pipeline fixes. If the fight turns, switch objectives:
+  ew | helm evade               jink on EW's warnings
+  break all                     everyone back to their postures
 
 7. WIN
-Destroy it, drive it more than 500 km from the beacon, or simply survive
-until T+90. Do not stray more than 500 km from the beacon yourself.
-The debrief at the end shows hits, damage, fuel and heat.
+Destroy it, drive it more than 500 km from the beacon, or survive until
+T+90. Do not stray more than 500 km from the beacon yourself (the attack
+job turns back at 450 km). The debrief at the end shows hits and damage.
 
 WHAT TO TRY NEXT TIME
-  posture ship run-silent   go dark at the start and let it come to you
-  @helm point away; @helm throttle 50   open the range early
-  alert red                 faster crew, but fatigue and extra power draw`
+  eng | ew | helm hide          go dark at the start, let it come to you
+  sens | tac | helm | ew | eng attack     everyone on the kill
+  tac attack                    Tactical alone: no track, no steady ship`
 
 const timeText = `
 TICKS
@@ -131,6 +142,11 @@ Fatigue (0-100) rises 1/tick at RED, 0.3 at YELLOW, and recovers 0.8 at
 GREEN; failing life support adds 1/tick. Above 50, each crew order has a
 (fatigue-50)% chance of a fumble that adds a tick.
 
+REQUESTS BETWEEN STATIONS
+Manning a station, you can ask another one for something the same way
+the captain relays an order:  @helm throttle 0  costs 1 tick of your
+station's time, then the other station carries it out.
+
 CANCELLING
 cancel  stops your current order;  cancel all  also clears the queue.
 Cancelling a turn stops the ship turning where it is.
@@ -143,6 +159,7 @@ EXAMPLES
   repair drive: 1 tick (captain relays) + 3 ticks at ENG
     duration adjusted for alert RED
 
+  TAC ⟫ @helm evasive off                   a request to Helm (1 tick)
   ENG ⟫ reactor 60; radiators stow; flush    three orders, two queue
   ENG ⟫ queue                                see them
   ENG ⟫ x -n 4                               run 4 ticks`
@@ -183,12 +200,14 @@ EVERYTHING COSTS YOUR TIME
   briefing st       a station's full detail and advice        2 ticks
   crosscheck a b    do two stations agree?                    2 ticks
   alert, roe, authorize                                       1 tick
-  posture st name   change one officer's doctrine             1 tick
-  posture ship name change every officer's doctrine           2 ticks
+  a | b objective   task stations with an objective (jobs)   1-2 ticks
+  break <job>       end a job                                 1 tick
+  posture st name   change how one officer reacts            1 tick
+  posture ship name change how every officer reacts          2 ticks
 Your own orders queue like anyone's, up to 3 behind the current one.
 
 AUTHORITY ONLY YOU HAVE
-  roe hold|free         weapons may not / may fire and launch
+  roe hold|free         weapons may not / may fire and launch (@tac roe)
   authorize override on Engineering may run the reactor up to 120% and
                         the SCRAM interlock is disabled (dangerous)
   alert green|yellow|red
@@ -199,7 +218,8 @@ EW wants them stowed so we stay dark; Tactical wants power for the guns.
 Weighing those is your job.
 
 EXAMPLES
-  @sens active on; @sens handoff    two relays: 2 ticks of your time
+  sens | tac | helm attack          an objective: 2 ticks, then they work
+  @sens active on; @sens scan       two relays: 2 ticks of your time
   ask eng ticks-to-critical radiators=stow reactor=30
      ENG: At 30% reactor, radiators stowed we reach 1300 K in about ...
   crosscheck sens tac
@@ -244,38 +264,96 @@ EXAMPLES
   briefing eng           Engineering's full story`
 
 const doctrineText = `
-Every station you are not manning has an officer. When they are idle they
-follow their POSTURE: an ordered list of rules. The first rule whose
-conditions hold, and whose order is allowed, is carried out, with the same
-time cost as if you had ordered it. The log shows each one with its reason:
+Every station you are not manning has an officer. Officers do two kinds
+of work:
+  OBJECTIVES (jobs)  what you task them with: find, attack, evade, hide.
+                     See manual objectives.
+  POSTURES           how they REACT when not on a job: keep the plant
+                     cool, arm point defense, drop decoys, hold station.
+A posture is an ordered list of rules. When an officer is idle, the first
+rule whose conditions hold, and whose order is allowed, is carried out,
+with the same time cost as if you had ordered it. A job's rules replace
+the posture while the job runs. Each action is logged with its reason
+(in the bridge log with  chatter on ; always in  log  and  show crew ):
   ENG (balanced): radiators deploy: coolant high.
 Rules read top to bottom; earlier rules win. Conditions use the station's
 own knowledge only (see manual ref-doctrine for every condition).
 
 AUTHORITY
-Doctrine never exceeds your authorizations: no firing under weapons HOLD,
+Officers never exceed your authorizations: no firing under weapons HOLD,
 no reactor over 100% without override, no emissions under EMCON. When an
 officer wants to and can't, they say so once and it stays in their report.
 
 YOUR ORDERS COME FIRST
 A direct order sets aside whatever the officer was doing. Settings you
 order directly (reactor, radiators, throttle, course, charge, pd, radar,
-fire-control radar, jamming, eccm, emcon, priority) are HELD: doctrine
-leaves them alone until you set that station's posture again.
+fire-control radar, jamming, eccm, emcon, priority) are HELD: officers
+leave them alone until you set that station's posture again.
 Actions (fire, repair, scan, handoff, decoy...) are never held.
 
 POSTURES ARE BLIND
 Each posture optimizes one thing and ignores the rest. Cold-running
-Engineering starves an aggressive Tactical; full-picture Sensors fights
-stealthy EW. Reports flag these conflicts. Weighing them is your job.
+Engineering starves the capacitors; defensive EW's jammer gives away a
+ship that is trying to hide. Reports flag these conflicts.
 
 THE POSTURES`
+
+const objectivesText = `
+THE CAPTAIN'S MAIN TOOL
+Officers only react on their own. To make the ship DO something, give a
+group of stations an objective, written as a pipeline:
+  station | station | ... objective
+The stations drop their postures and work the objective together until
+you end it. A running objective is a JOB; each has a number.
+  jobs                 what is running, who is doing what
+  break 2              end job 2 (break attack, break all)
+Tasking takes 1 tick of your time, 2 for three or more stations.
+
+ONE JOB PER STATION
+A station can work one job. Putting it in a new job takes it out of the
+old one; a job left without a station that can carry it ends.
+
+LINKS
+Stations piped together share data and cue each other. These are real
+effects, not flavor:
+  sens → tac   Sensors' track feeds fire control every tick, so Tactical
+               never shoots from a stale copy and no hand-offs are needed
+  sens + ew    (find) EW's emitter bearings fused into Sensors' picture:
+               passive sensitivity ×2, contacts found further out
+  helm + tac   (attack) Helm cuts the drive and stops jinking when
+               Tactical has a shot. A ship accelerating at a shoots with
+               dispersion × (1 + a/0.5 m/s²): full burn ×4.7, jinking ×2.
+  ew → helm    (evade) Helm jinks on EW's warnings only; without EW in
+               the pipe it jinks all the time, burning fuel and heat
+The pipeline reads left to right as data flowing from station to station.
+
+WHAT YOU SEE
+  Job 2: sens | tac | helm attack. Sensors feeds fire control. Helm
+  steadies for Tactical's shots.
+Officers' job actions are routine log lines (chatter on to see them);
+jobs  and  show crew  always show them. If you man a station that is in a
+job, you get the job's cues and your crewmates' messages instead:
+  JOB 2 ATTACK → you: fire 2 → steady platform, Pk ≥ 40%.
+  HELM → you: steady, take the shot.
+
+THE OBJECTIVES`
+
+const objectivesExamples = `
+EXAMPLES
+  sens | ew find                  1 tick, then Sensors and EW hunt
+  @tac roe free; sens | tac | helm attack
+  sens | tac | helm attack ?      preview: cost and checks
+  ew | helm evade                 Helm leaves the attack for evasion
+  eng | ew | helm | sens | tac hide
+  jobs                            who is doing what
+  break attack                    everyone on it back to their postures
+  help attack                     the rules each station follows`
 
 const doctrineExamples = `
 EXAMPLES
   doctrine                        who is on which posture
   doctrine eng                    Engineering's current rules, in words
-  doctrine tac aggressive         a posture's rules before you pick it
+  doctrine tac cold                a posture's rules before you pick it
   posture eng cold-running        1 tick
   posture ship run-silent         2 ticks, every officer at once
   @eng reactor 90                 held: balanced won't change it back...
@@ -372,7 +450,8 @@ EXAMPLES
   launch 2                  two missiles
   pd on                     arm point defense
   show weapons              caps, magazine, solution, Pk, inbound
-  As captain:  ask tac pk range=60km     @tac fire 2     roe free`,
+  As captain:  ask tac pk range=60km     @tac fire 2     @tac roe free
+  Request:     @helm throttle 0     (from the Tactical console, 1 tick)`,
 	game.Engineering: `
 EXAMPLES
   reactor 30                less power, less heat
@@ -560,6 +639,13 @@ where the target REALLY is. The miss is the sum of:
 It hits if the miss is smaller than the target's radius: 60 m, or 108 m
 with radiators deployed.
 
+SHOOT FROM A STEADY SHIP
+Dispersion grows with our own acceleration a when we fire:
+  dispersion × (1 + a / 0.5 m/s²)
+Full burn (1.9 m/s²): ×4.7. Jinking (~0.5 m/s²): ×2. Coasting: ×1.
+Tactical's Pk estimate includes it. Helm piped into an attack job
+(sens | tac | helm attack) holds the ship steady for each shot.
+
 ESTIMATED PK
 Tactical's Pk is 1 − exp(−R² / 2σ²) with σ² the sum of the variances above
 (assuming 0.5 m/s² target acceleration).
@@ -703,8 +789,10 @@ Verbs and values can be abbreviated when unambiguous: "rad dep" means
 "radiators deploy". Numbers take units: 60%, 50km, 090deg.
 
 KEYS
-  Tab          complete commands, values, stations, panels and topics
-  Up/Down      command history
+  Tab          open the menu of what can come next, with descriptions:
+               Tab or Up/Down to move, Enter to pick, Esc to close;
+               keep typing to filter it. One match fills in directly.
+  Up/Down      command history (when the menu is closed)
   PgUp/PgDn    scroll the log
   Enter        on an empty line: show all streaming text at once
   Esc          open the menu
@@ -717,6 +805,7 @@ USEFUL GLOBALS
   queue, cancel [all], history, brief, clear
   alias name = commands    e.g. alias dark = @eng radiators stow; @ew emcon on
   textspeed slow|normal|fast|instant   how fast new text types out
+  chatter on|off           show officers' routine actions in the log
   manual [chapter]         this manual
   menu                     the menu
 
@@ -754,6 +843,10 @@ EXAMPLES
   pane close all`
 
 const glossary = `
+job           an objective in progress, numbered; see  jobs
+link          what piped stations do for each other (manual objectives)
+objective     find, attack, evade, hide: a goal given to stations
+pipeline      stations joined by | with an objective: sens | ew find
 alert         ship condition (green/yellow/red): crew speed vs fatigue
 analysis      Sensors' identification of a contact
 apoapsis      highest point of an orbit

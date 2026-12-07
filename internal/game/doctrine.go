@@ -26,6 +26,9 @@ type Rule struct {
 	If  string // space-separated conditions, all must hold
 	Do  string // order line; {name} is replaced by a parameter
 	Why string // shown in the log
+	// Tell, "station:message", is said to another station in the same job
+	// when the rule fires (jobs only).
+	Tell string
 }
 
 // Posture is a station's standing doctrine.
@@ -391,6 +394,8 @@ var eccmRules = []Rule{
 	{If: "!jammed eccm", Do: "eccm off", Why: "jamming has stopped"},
 }
 
+// Postures are REACTIVE: self-preservation and housekeeping only. Hunting,
+// attacking and maneuvering are objectives the captain assigns (jobs.go).
 var postures = map[Role][]Posture{
 	Helm: {
 		{Name: "hold", Summary: "Hold station near the beacon; open the range if the contact will pass close", Rules: []Rule{
@@ -401,14 +406,12 @@ var postures = map[Role][]Posture{
 			{If: "throttle>0 beacon-closing>=150", Do: "throttle 0", Why: "coasting back to the beacon"},
 			{If: "throttle>0 cpa-km>=30 beacon-km<=350", Do: "throttle 0", Why: "range is safe"},
 		}},
-		{Name: "evasive", Summary: "Jink whenever threatened", Rules: []Rule{
+		{Name: "evasive", Summary: "Hold station, and jink whenever threatened", Rules: []Rule{
 			{If: "threat !evasive", Do: "evasive on", Why: "under threat"},
 			{If: "!threat evasive", Do: "evasive off", Why: "threat has passed"},
-		}},
-		{Name: "intercept", Summary: "Close on the contact at full burn", Rules: []Rule{
-			{If: "contact aim-at>15", Do: "point at", Why: "bringing the bow onto the contact"},
-			{If: "contact aim-at<=15 throttle<100 closing<400", Do: "throttle 100", Why: "closing"},
-			{If: "throttle>0 closing>=500", Do: "throttle 0", Why: "closing fast enough; coasting"},
+			{If: "beacon-km>350 beacon-closing<100 aim-beacon>20", Do: "point beacon", Why: "drifting from the beacon"},
+			{If: "beacon-km>350 beacon-closing<100 aim-beacon<=20 throttle<40", Do: "throttle 40", Why: "returning to the beacon"},
+			{If: "throttle>0 beacon-km<=350", Do: "throttle 0", Why: "back on station"},
 		}},
 		{Name: "economy", Summary: "Minimal burns, preserve Δv", Rules: []Rule{
 			{If: "throttle>0", Do: "throttle 0", Why: "saving fuel"},
@@ -416,30 +419,17 @@ var postures = map[Role][]Posture{
 		}},
 	},
 	Tactical: {
-		{Name: "measured", Summary: "Fire at Pk ≥ 50%, arm point defense when missiles are inbound", Rules: []Rule{
+		{Name: "ready", Summary: "Keep the capacitors charged; point defense when missiles are inbound", Rules: []Rule{
 			{If: "inbound>0 !pd", Do: "pd on", Why: "missiles inbound"},
 			{If: "!charging slugs<4", Do: "charge on", Why: "capacitors low"},
-			{If: "fc-track !fc-lock pk<50 fc-sigma<20", Do: "lock", Why: "solution too weak"},
-			{If: "fc-track pk>=50 slugs>=2", Do: "fire 2", Why: "Pk ≥ 50%"},
 		}},
-		{Name: "defensive", Summary: "Point defense and capacitors first; fire only when fired upon", Rules: []Rule{
+		{Name: "defensive", Summary: "Point defense always armed, capacitors charged", Rules: []Rule{
 			{If: "!pd", Do: "pd on", Why: "defense first"},
 			{If: "!charging slugs<4", Do: "charge on", Why: "capacitors low"},
-			{If: "fc-track targeted !fc-lock fc-sigma<20", Do: "lock", Why: "they are targeting us"},
-			{If: "fc-track locked-on pk>=30 slugs>=1", Do: "fire 1", Why: "they have a lock on us"},
-			{If: "fc-track inbound>0 pk>=30 slugs>=1", Do: "fire 1", Why: "we are under missile attack"},
 		}},
-		{Name: "aggressive", Summary: "Fire at Pk ≥ 25%, launch missiles early", Rules: []Rule{
+		{Name: "cold", Summary: "Weapons cold: no charging (saves power and heat); PD only for missiles", Rules: []Rule{
 			{If: "inbound>0 !pd", Do: "pd on", Why: "missiles inbound"},
-			{If: "!charging slugs<4", Do: "charge on", Why: "capacitors low"},
-			{If: "fc-track !fc-lock pk<25 fc-sigma<20", Do: "lock", Why: "tightening the solution"},
-			{If: "fc-track magazine>0 missiles-out==0 fc-range<250", Do: "launch 1", Why: "target in missile range"},
-			{If: "fc-track pk>=25 slugs>=2", Do: "fire 2", Why: "Pk ≥ 25%"},
-		}},
-		{Name: "conserve", Summary: "Fire only at Pk ≥ 70%; no missiles without a direct order", Rules: []Rule{
-			{If: "inbound>0 !pd", Do: "pd on", Why: "missiles inbound"},
-			{If: "!charging slugs<4", Do: "charge on", Why: "capacitors low"},
-			{If: "fc-track pk>=70 slugs>=1", Do: "fire 1", Why: "Pk ≥ 70%"},
+			{If: "charging", Do: "charge off", Why: "weapons cold"},
 		}},
 	},
 	Engineering: {
@@ -474,28 +464,17 @@ var postures = map[Role][]Posture{
 		}},
 	},
 	Sensors: {
-		{Name: "standard", Summary: "Passive; hand off good tracks; pulse when the track is lost", Rules: []Rule{
+		{Name: "passive", Summary: "Listen only; radar off unless ordered", Rules: []Rule{
 			{If: "active", Do: "active off", Why: "passive watch"},
-			{If: "handoff-due", Do: "handoff", Why: "fire control needs a fresh track"},
-			{If: "lost since-scan>=3", Do: "scan", Why: "contact lost"},
-			{If: "contact !analyzed sigma<10", Do: "analyze", Why: "unidentified contact"},
-		}},
-		{Name: "stealth", Summary: "Passive only, never emits", Rules: []Rule{
-			{If: "active", Do: "active off", Why: "silent running"},
-			{If: "handoff-due", Do: "handoff", Why: "fire control needs a fresh track"},
-			{If: "contact !analyzed sigma<10", Do: "analyze", Why: "unidentified contact"},
 		}},
 		{Name: "full-picture", Summary: "Continuous active radar", Rules: []Rule{
 			{If: "!active", Do: "active on", Why: "full picture"},
-			{If: "handoff-due", Do: "handoff", Why: "fire control needs a fresh track"},
-			{If: "contact !analyzed sigma<10", Do: "analyze", Why: "unidentified contact"},
 		}},
 	},
 	EW: {
 		{Name: "standard", Summary: "ECCM when jammed, a decoy against inbound missiles", Rules: append(slices.Clone(eccmRules),
 			Rule{If: "emcon", Do: "emcon off", Why: "no call for silence"},
 			Rule{If: "inbound>0 decoys>0 decoys-out<1", Do: "decoy", Why: "missiles inbound"},
-			Rule{If: "contact signal-age>=15", Do: "analyze", Why: "checking how well they track us"},
 		)},
 		{Name: "stealth", Summary: "EMCON, no jamming", Rules: append([]Rule{
 			{If: "!emcon", Do: "emcon on", Why: "silent running"},
@@ -505,11 +484,6 @@ var postures = map[Role][]Posture{
 			Rule{If: "targeted !jamming", Do: "jam on", Why: "we are being targeted"},
 			Rule{If: "!targeted jamming", Do: "jam off", Why: "no longer targeted"},
 			Rule{If: "inbound>0 decoys>0 decoys-out<2", Do: "decoy", Why: "missiles inbound"},
-		)},
-		{Name: "offensive", Summary: "Jam their sensors while we attack", Rules: append(slices.Clone(eccmRules),
-			Rule{If: "emcon", Do: "emcon off", Why: "we need the jammer"},
-			Rule{If: "contact range<400 !jamming", Do: "jam on", Why: "degrading their track"},
-			Rule{If: "!contact jamming", Do: "jam off", Why: "nothing to jam"},
 		)},
 	},
 }
@@ -522,11 +496,10 @@ type ShipPosture struct {
 }
 
 var shipPostures = []ShipPosture{
-	{"routine", "Every station on its default posture", map[Role]string{Helm: "hold", Tactical: "measured", Engineering: "balanced", Sensors: "standard", EW: "standard"}},
-	{"run-silent", "Go dark and stay dark", map[Role]string{Helm: "economy", Tactical: "conserve", Engineering: "cold-running", Sensors: "stealth", EW: "stealth"}},
-	{"defense", "Survive: jink, defend, jam", map[Role]string{Helm: "evasive", Tactical: "defensive", Engineering: "balanced", Sensors: "standard", EW: "defensive"}},
-	{"attack", "Close and kill", map[Role]string{Helm: "intercept", Tactical: "aggressive", Engineering: "max-power", Sensors: "full-picture", EW: "offensive"}},
-	{"sprint", "Get somewhere fast", map[Role]string{Helm: "intercept", Tactical: "defensive", Engineering: "max-power", Sensors: "standard", EW: "standard"}},
+	{"routine", "Every station on its default posture", map[Role]string{Helm: "hold", Tactical: "ready", Engineering: "balanced", Sensors: "passive", EW: "standard"}},
+	{"run-silent", "Go dark and stay dark", map[Role]string{Helm: "economy", Tactical: "cold", Engineering: "cold-running", Sensors: "passive", EW: "stealth"}},
+	{"defense", "Survive: jink, defend, jam", map[Role]string{Helm: "evasive", Tactical: "defensive", Engineering: "balanced", Sensors: "passive", EW: "defensive"}},
+	{"battle", "Power and picture for a fight: hot plant, radar on, PD armed", map[Role]string{Helm: "hold", Tactical: "defensive", Engineering: "max-power", Sensors: "full-picture", EW: "standard"}},
 }
 
 // PosturesFor lists a station's postures; the first is its default.
@@ -652,14 +625,26 @@ func (g *Game) runDoctrine() {
 	if g.Over() {
 		return
 	}
+	defer func() { g.ruleJob = nil }()
 	for r := Helm; r < NumRoles; r++ {
 		st := g.stations[r]
+		job := g.JobOf(r)
+		g.ruleJob = job
+		if job != nil && !g.Autonomous(r) && r != Captain {
+			g.cueManned(job, r)
+			continue
+		}
 		if !g.Autonomous(r) || st.current != nil || len(st.queue) > 0 {
 			continue
 		}
+		// A job replaces the station's posture while it runs.
 		p, _ := FindPosture(r, st.posture)
+		label, rules := p.Name, p.Rules
+		if job != nil {
+			label, rules = job.Objective.Name, g.jobRules(job, r)
+		}
 		blocked := ""
-		for _, rule := range p.Rules {
+		for _, rule := range rules {
 			if !rule.holds(g) {
 				continue
 			}
@@ -676,13 +661,16 @@ func (g *Game) runDoctrine() {
 				}
 				continue
 			}
-			g.logf(r, Info, "%s (%s): %s: %s.", r.Short(), p.Name, d.describe(v), rule.Why)
+			g.logRoutine(r, "%s (%s): %s: %s.", r.Short(), label, d.describe(v), rule.Why)
 			g.enqueue(&Order{Def: d, Args: v, Station: r, Issued: g.Tick, Started: -1, Auto: true})
+			if job != nil && rule.Tell != "" {
+				g.tell(job, r, rule.Tell)
+			}
 			break
 		}
 		if blocked != st.blocked {
 			if blocked != "" {
-				g.logf(r, Caution, "%s (%s) %s.", r.Short(), p.Name, blocked)
+				g.logf(r, Caution, "%s (%s) %s.", r.Short(), label, blocked)
 			}
 			st.blocked = blocked
 		}
@@ -701,14 +689,11 @@ func (g *Game) postureConflicts() map[Role][]string {
 	if p(Sensors) == "full-picture" && (p(EW) == "stealth" || g.Ship.EMCON) {
 		add(Sensors, EW, "Sensors wants continuous radar but EW holds EMCON")
 	}
-	if p(Engineering) == "cold-running" && (p(Tactical) == "aggressive" || p(Tactical) == "measured") {
-		add(Engineering, Tactical, "cold running starves the capacitors Tactical needs")
+	if p(Engineering) == "cold-running" && p(Tactical) != "cold" {
+		add(Engineering, Tactical, "cold running starves the capacitors Tactical keeps charged")
 	}
-	if p(Helm) == "intercept" && (p(Engineering) == "cold-running" || p(EW) == "stealth" || p(Sensors) == "stealth") {
-		add(Helm, Engineering, "full burns light us up: running dark is wasted")
-	}
-	if p(EW) == "offensive" && p(Sensors) == "stealth" {
-		add(EW, Sensors, "our jammer gives away the position Sensors is hiding")
+	if p(EW) == "defensive" && (p(Engineering) == "cold-running" || p(EW) == "stealth") {
+		add(EW, Engineering, "our jammer gives away the position Engineering is hiding")
 	}
 	return out
 }

@@ -120,6 +120,7 @@ func refPhysics() []string {
 		row("Track process accel", fmt.Sprintf("%.1f m/s²", sim.TrackAccel), "how fast ± grows"),
 		row("Track dropped at", fmt.Sprintf("±%.0f km", sim.TrackDropSigma/1e3), ""),
 		row("FC range gate", fmt.Sprintf("max(3σ, %.0f km)", sim.FCGate/1e3), "decoys outside are ignored"),
+		row("Platform shake", fmt.Sprintf("%.1f m/s²", sim.ShakeAccel), "own accel that doubles dispersion"),
 		"",
 		"FORMULAS (one tick, in order)",
 		"  power     loads fed in priority order from reactor output",

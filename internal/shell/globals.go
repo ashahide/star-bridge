@@ -89,20 +89,47 @@ func registerGlobals(s *Shell) {
 		c.res.Open = "menu"
 		return nil
 	}})
+	s.Register(&Command{View: true, Name: "jobs", Usage: "jobs",
+		Summary: "Running objectives: who is on which job, and what they are doing", Run: func(c *Context) error {
+			for _, l := range c.Game.JobLines() {
+				c.Print("%s", l)
+			}
+			return nil
+		}})
 	s.Register(&Command{Name: "textspeed", Usage: "textspeed [slow|normal|fast|instant]",
 		Summary: "How fast new text types out in the log (Enter on an empty line shows it all)", Run: cmdTextSpeed,
 		Complete: func(*Shell, []string, int) []string { return []string{"slow", "normal", "fast", "instant"} }})
+	s.Register(&Command{Name: "chatter", Usage: "chatter [on|off]",
+		Summary: "Show officers' routine doctrine actions in the log (off: only what matters)", Run: func(c *Context) error {
+			if len(c.Args) > 0 {
+				c.Shell.Chatter = strings.EqualFold(c.Args[0], "on")
+			}
+			c.Print("Crew chatter %s. Routine actions are always in 'log' and 'show crew'.", map[bool]string{true: "on", false: "off"}[c.Shell.Chatter])
+			return nil
+		}, Complete: func(*Shell, []string, int) []string { return []string{"on", "off"} }})
 	s.Register(&Command{Name: "clear", Usage: "clear", Summary: "Clear the output pane", Run: func(c *Context) error { c.res.Clear = true; return nil }})
 	s.Register(&Command{Name: "quit", Aliases: []string{"exit"}, Usage: "quit", Summary: "Leave the game", Run: func(c *Context) error { c.res.Quit = true; return nil }})
 
 	s.Register(&Command{Name: "order", Usage: "order <station> <command> [args] (or @station ...)",
-		Summary: "Relay an order to a station: 1 tick of your time, then theirs", Roles: []game.Role{game.Captain},
-		Run: cmdOrder, Complete: completeOrder})
+		Summary: "Relay an order (captain) or a request (stations) to a station: 1 tick of your time, then theirs",
+		Run:     cmdOrder, Complete: completeOrder})
 }
 
 func cmdHelp(c *Context) error {
 	r := c.Game.Role
 	if len(c.Args) > 0 {
+		// Objectives and pipelines: "help task", "help attack", "help pipe".
+		w := strings.ToLower(c.Args[0])
+		if o, err := game.FindObjective(w); err == nil && len(w) >= 3 {
+			for _, l := range game.ObjectiveLines(o, true) {
+				c.Print("%s", l)
+			}
+			return nil
+		}
+		if w == "task" || w == "pipe" || w == "pipeline" || w == "jobs" || w == "objective" || w == "objectives" || w == "|" {
+			objectiveHelp(c)
+			return nil
+		}
 		// Any mention of a station shows its sheet: "help helm", "help @helm",
 		// "help ask helm", "help order helm", "help briefing helm"...
 		for _, a := range c.Args {
@@ -521,6 +548,13 @@ func cmdOrder(c *Context) error {
 	if err != nil {
 		return err
 	}
+	// "@tac roe free": the captain's authority over a station, filed under it.
+	if d := authorityOrder(r, c.Args[1]); d != nil {
+		if c.Game.Role != game.Captain {
+			return fmt.Errorf("%s is the captain's call: ask the captain", d.Verb)
+		}
+		return c.Shell.run(append([]string{d.Verb}, c.Args[2:]...), c.res)
+	}
 	cmd, err := c.Shell.lookupFor(c.Args[1], r)
 	if err != nil {
 		return fmt.Errorf("%s: %v", r.Short(), err)
@@ -560,10 +594,21 @@ func completeOrder(s *Shell, words []string, i int) []string {
 		for _, d := range game.OrdersFor(r) {
 			out = append(out, d.Verb)
 		}
+		if s.Game.Role == game.Captain {
+			for _, d := range game.AuthorityFor(r) {
+				out = append(out, d.Verb)
+			}
+		}
 		return out
 	default:
 		r, err := game.ParseStation(words[0])
 		if err != nil {
+			return nil
+		}
+		if d := authorityOrder(r, words[1]); d != nil {
+			if i-2 < len(d.Args) {
+				return d.Args[i-2].Enum
+			}
 			return nil
 		}
 		cmd, err := s.lookupFor(words[1], r)
@@ -582,7 +627,7 @@ func printEntry(c *Context, usage, cost, summary string) {
 }
 
 // textSpeeds are the text streaming speeds, in characters per second.
-var textSpeeds = map[string]int{"slow": 250, "normal": 700, "fast": 2000, "instant": 0}
+var textSpeeds = map[string]int{"slow": 60, "normal": 150, "fast": 500, "instant": 0}
 
 func cmdTextSpeed(c *Context) error {
 	name := func(v int) string {
@@ -605,4 +650,38 @@ func cmdTextSpeed(c *Context) error {
 		}
 	}
 	return fmt.Errorf("textspeed: one of slow, normal, fast, instant")
+}
+
+func objectiveHelp(c *Context) {
+	for _, l := range []string{
+		"OBJECTIVES: the captain gives a group of stations a goal, as a pipeline:",
+		"  sens | ew find              sens | tac | helm attack",
+		"  ew | helm evade             eng | ew | helm | sens | tac hide",
+		"The stations drop their postures and work the objective together until",
+		"you  break  it (break 2, break attack, break all). Piped stations LINK:",
+		"they share data and act on each other's cues. Order matters only for",
+		"reading: data flows left to right. 1 tick (2 for 3+ stations).",
+		"",
+	} {
+		c.Print("%s", l)
+	}
+	for _, o := range game.Objectives() {
+		for _, l := range game.ObjectiveLines(o, false) {
+			c.Print("%s", l)
+		}
+	}
+	c.Print("")
+	c.Print("help <objective> shows each station's rules.  jobs  shows what is running.")
+}
+
+// authorityOrder finds a captain's authority order filed under station r
+// ("roe" under Tactical), by exact name or prefix.
+func authorityOrder(r game.Role, word string) *game.OrderDef {
+	word = strings.ToLower(word)
+	for _, d := range game.AuthorityFor(r) {
+		if d.Verb == word || len(word) >= 2 && strings.HasPrefix(d.Verb, word) {
+			return d
+		}
+	}
+	return nil
 }

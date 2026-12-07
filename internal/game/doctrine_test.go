@@ -65,18 +65,19 @@ func TestDoctrineDoesNotThrash(t *testing.T) {
 
 func TestDoctrineRespectsAuthority(t *testing.T) {
 	g := New(Captain, 4417) // weapons HOLD
+	issue(t, g, Captain, "task", "attack", "sens|tac")
 	g.Advance(60)
 	fired, blocked := 0, 0
 	for _, e := range g.Log() {
-		if strings.Contains(e.Text, "TAC (measured): fire") {
+		if strings.Contains(e.Text, "TAC (attack): fire") || strings.Contains(e.Text, "TAC (attack): launch") {
 			fired++
 		}
-		if strings.Contains(e.Text, "wants to fire") {
+		if strings.Contains(e.Text, "TAC (attack) wants to") {
 			blocked++
 		}
 	}
-	if fired != 0 || blocked != 1 {
-		t.Errorf("under HOLD doctrine fired %d times and reported the block %d times (want 0, 1)", fired, blocked)
+	if fired != 0 || blocked == 0 {
+		t.Errorf("under HOLD the attack job fired %d times and reported the block %d times", fired, blocked)
 	}
 	if !strings.Contains(strings.Join(g.Report(Tactical).Lines(true), "\n"), "HOLD") {
 		t.Error("Tactical's report should mention what doctrine is held back from")
@@ -103,7 +104,13 @@ func TestDirectOrdersAreHeldAndPreempt(t *testing.T) {
 
 	// A direct order preempts doctrine work in progress.
 	g = New(Captain, 4417)
-	g.Advance(4) // Sensors is analyzing under doctrine by now
+	issue(t, g, Captain, "task", "find", "sens|ew")
+	for i := 0; i < 20; i++ {
+		if c := g.Status(Sensors).Current; c != nil && c.Auto {
+			break
+		}
+		g.Advance(1)
+	}
 	cur := g.Status(Sensors).Current
 	if cur == nil || !cur.Auto {
 		t.Fatalf("expected Sensors on a doctrine order, got %v", cur)

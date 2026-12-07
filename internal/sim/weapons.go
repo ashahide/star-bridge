@@ -39,7 +39,24 @@ func interceptTOF(rel, relVel Vec2, speed float64) float64 {
 }
 
 func (s *Ship) dispersionSigma(r float64) float64 {
-	return s.Spec.Dispersion * r * (2 - s.Integrity[SysWeapons])
+	return s.Spec.Dispersion * r * (2 - s.Integrity[SysWeapons]) * (1 + s.PlatformAccel()/ShakeAccel)
+}
+
+// ShakeAccel is the platform acceleration (m/s²) that doubles railgun
+// dispersion: firing from a burning or jinking ship is less accurate.
+const ShakeAccel = 0.5
+
+// PlatformAccel is the thrust acceleration the ship is commanded to make
+// this tick (main drive plus the average evasive jink).
+func (s *Ship) PlatformAccel() float64 {
+	if s.Fuel <= 0 {
+		return 0
+	}
+	f := Clamp(s.Throttle, 0, 1)
+	if s.Evasive {
+		f = math.Hypot(f, 0.75*s.Spec.LateralFrac)
+	}
+	return f * s.Spec.MaxThrust / s.Mass()
 }
 
 // EstimatePk is what Tactical believes the hit probability is, computed from

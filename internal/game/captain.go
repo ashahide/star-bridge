@@ -24,7 +24,11 @@ var relayDef = &OrderDef{
 		}
 		// Acknowledge before enqueueing: an order that acts on start (fire)
 		// logs its results during enqueue.
-		g.logf(in.Station, Info, "%s acknowledges: %s.", in.Station.Short(), in)
+		if o.Station == Captain {
+			g.logf(in.Station, Info, "%s acknowledges: %s.", in.Station.Short(), in)
+		} else {
+			g.logf(in.Station, Info, "%s → %s: request received, %s.", o.Station.Short(), in.Station.Short(), in)
+		}
 		if _, err := g.enqueue(in); err != nil {
 			g.logf(in.Station, Caution, "%s: %v.", in.Station.Short(), err)
 		}
@@ -94,6 +98,45 @@ func captainOrders() {
 		Describe: func(v []Value) string { return "posture " + v[0].S + " " + v[1].S },
 	})
 	def(&OrderDef{
+		Verb: "task", Role: Captain, Captain: true,
+		Summary: "Give stations an objective: sens | tac | helm attack (1 tick, 2 for 3+ stations)",
+		Args:    []Arg{{Name: "objective", Enum: objectiveNames()}, {Name: "stations", Free: true}},
+		Physical: func(_ *Game, v []Value) int {
+			if m, err := parsePipeline(v[1].S); err == nil && len(m) >= 3 {
+				return 2
+			}
+			return 1
+		},
+		Check: func(g *Game, v []Value) error {
+			_, _, err := g.checkJob(v[0].S, v[1].S)
+			return err
+		},
+		Complete: func(g *Game, o *Order) {
+			if obj, members, err := g.checkJob(o.Args[0].S, o.Args[1].S); err == nil {
+				g.startJob(obj, members)
+			}
+		},
+		Describe: func(v []Value) string {
+			m, _ := parsePipeline(v[1].S)
+			return (&Job{Objective: &Objective{Name: v[0].S}, Members: m}).Pipeline()
+		},
+	})
+	def(&OrderDef{
+		Verb: "break", Role: Captain, Captain: true, Base: 1,
+		Summary: "End a job: break 2, break attack, break all (stations return to their postures)",
+		Args:    []Arg{{Name: "job", Free: true}},
+		Check: func(g *Game, v []Value) error {
+			_, err := g.findJob(v[0].S)
+			return err
+		},
+		Complete: func(g *Game, o *Order) {
+			jobs, _ := g.findJob(o.Args[0].S)
+			for _, j := range jobs {
+				g.endJob(j, fmt.Sprintf("Job %d (%s) stood down. Stations back on their postures.", j.ID, j.Pipeline()))
+			}
+		},
+	})
+	def(&OrderDef{
 		Verb: "alert", Role: Captain, Captain: true, Base: 1, Summary: "Set alert condition (red: faster crew, more power, fatigue)",
 		Args: []Arg{{Name: "condition", Enum: []string{"green", "yellow", "red"}}},
 		Start: func(g *Game, o *Order) {
@@ -102,7 +145,7 @@ func captainOrders() {
 		},
 	})
 	def(&OrderDef{
-		Verb: "roe", Role: Captain, Captain: true, Base: 1, Summary: "Rules of engagement: weapons hold or free",
+		Verb: "roe", Role: Captain, Captain: true, Base: 1, Summary: "Weapons free or hold: Tactical may not fire or launch until free (also @tac roe)",
 		Args: []Arg{{Name: "rule", Enum: []string{"hold", "free"}}},
 		Start: func(g *Game, o *Order) {
 			g.WeaponsFree = o.Args[0].S == "free"
@@ -365,4 +408,12 @@ func (g *Game) crosscheck(a, b Role) []string {
 		return []string{fmt.Sprintf("ENG/EW: radiators out radiate %.2g W (cool, bright); stowed %.2g W (dark, hot). That is %.0f× the IR signature.", dep, sto, dep/sto)}
 	}
 	return []string{fmt.Sprintf("%s/%s: we share nothing to reconcile.", a.Short(), b.Short())}
+}
+
+func objectiveNames() []string {
+	var out []string
+	for _, o := range objectives {
+		out = append(out, o.Name)
+	}
+	return out
 }

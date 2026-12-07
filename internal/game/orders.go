@@ -16,7 +16,7 @@ import (
 var onOff = Arg{Name: "state", Enum: []string{"on", "off"}}
 
 var (
-	errWeaponsHold   = errors.New("weapons are on HOLD (captain: roe free)")
+	errWeaponsHold   = errors.New("weapons are on HOLD (captain: @tac roe free)")
 	errEMCON         = errors.New("EMCON is in force: no emissions")
 	errNoContact     = errors.New("no contact tracked")
 	errNeedsOverride = errors.New("over 100% requires the captain's override authorization")

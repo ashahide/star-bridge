@@ -121,10 +121,20 @@ func (g *Game) panelCrew() []string {
 		for _, o := range st.Queue {
 			q = append(q, o.String())
 		}
+		job := g.JobOf(r)
 		if st.Current != nil && st.Current.Auto {
 			doing += " [doctrine]"
+			if job != nil {
+				doing = strings.Replace(doing, "[doctrine]", "[job]", 1)
+			}
 		}
-		if p := g.PostureOf(r); p != "" {
+		if job != nil {
+			tag := fmt.Sprintf("JOB%d %s", job.ID, strings.ToUpper(job.Objective.Name))
+			if !g.Autonomous(r) {
+				tag += " (you)"
+			}
+			doing = fmt.Sprintf("%-14s %s", tag, doing)
+		} else if p := g.PostureOf(r); p != "" {
 			doing = fmt.Sprintf("%-14s %s", strings.ToUpper(p), doing)
 		} else if r != Captain {
 			doing = fmt.Sprintf("%-14s %s", "(you)", doing)

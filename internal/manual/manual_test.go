@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-var generated = map[string]bool{"doctrine": true, "helm": true, "tac": true, "eng": true, "sens": true, "ew": true, "ref-doctrine": true}
+var generated = map[string]bool{"doctrine": true, "helm": true, "tac": true, "eng": true, "sens": true, "ew": true, "ref-doctrine": true, "objectives": true}
 
 func TestChapters(t *testing.T) {
 	seen := map[string]bool{}

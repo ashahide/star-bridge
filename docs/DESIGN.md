@@ -188,28 +188,36 @@ Every station is crewed by an **officer** who acts on their own whenever their s
 - Each self-issued order appears in the log ("ENG (cold running): retracting radiators"). The next report explains why.
 - Doctrine is deliberately *good but not optimal*. Each posture optimizes for one thing and is blind to the others, which is why the captain has to synthesize.
 
-**Postures (starting set)**
+**Postures are reactive.** Since the objectives milestone, postures only cover self-preservation and housekeeping: heat, point defense, decoys, ECCM, station-keeping. Anything proactive (hunting, hand-offs, locking, firing, maneuvering to attack) is an objective the captain assigns (§4.8). An unattended ship survives but does not fight.
 
-| Station | Default | Optimized postures |
+| Station | Default | Other postures |
 |---|---|---|
-| Helm | **Hold station**: stay near the post, match the contact's velocity at a safe distance | **Evasive** (jink when threatened, keep the contact off the bow), **Intercept / speed** (close on the contact, maximum burn), **Economy** (minimal burns, preserve Δv) |
-| Tactical | **Measured**: fire when estimated Pk ≥ 50%, PD auto-arms when missiles are inbound | **Defensive** (PD and capacitors first, fire only in self-defense), **Aggressive** (fire at Pk ≥ 25%, launch missiles early), **Conserve** (Pk ≥ 70%, no missiles without a direct order) |
-| Engineering | **Balanced**: keep coolant under 1,100 K, meet demand where possible | **Max power** (run hot, accept heat risk), **Cold running** (radiators stowed, minimum reactor, signature first), **Damage control** (repairs first, conservative power) |
-| Sensors | **Standard**: passive, hand off to Tactical automatically when the track is good, active pulse when the track is lost | **Stealth** (passive only, never emits), **Full picture** (continuous active radar) |
-| EW | **Standard**: ECCM when jammed, decoys against inbound missiles | **Stealth** (EMCON, no jamming), **Defensive** (jam whenever targeted, decoys early), **Offensive** (jam to degrade their tracks while we attack) |
+| Helm | **Hold**: stay near the beacon, open the range if the contact will pass close | **Evasive** (hold, and jink when threatened), **Economy** (no burns) |
+| Tactical | **Ready**: keep capacitors charged, PD when missiles are inbound | **Defensive** (PD always armed), **Cold** (no charging) |
+| Engineering | **Balanced**: coolant under 1,100 K, meet demand | **Max power**, **Cold running**, **Damage control** |
+| Sensors | **Passive** | **Full picture** (continuous radar) |
+| EW | **Standard**: ECCM when jammed, a decoy against inbound missiles | **Stealth** (EMCON), **Defensive** (jam when targeted, decoys early) |
 
-**Ship-wide postures** set coordinated combinations with one captain order (2 ticks):
-
-| Ship posture | Helm | Tactical | Engineering | Sensors | EW |
-|---|---|---|---|---|---|
-| Run silent | Economy | Conserve | Cold running | Stealth | Stealth |
-| Defense | Evasive | Defensive | Balanced | Standard | Defensive |
-| Attack | Intercept | Aggressive | Max power | Full picture | Offensive |
-| Sprint | Intercept / speed | Defensive | Max power | Standard | Standard |
-
-The interesting conflicts appear *between* postures. Cold running Engineering with Aggressive Tactical starves the capacitors. Full picture Sensors with Stealth EW is contradictory, and the officers will say so in their reports. Mixed postures are allowed. The cost is friction, and the reports surface it.
+**Ship-wide postures** (2 ticks): routine, run-silent, defense, battle (hot plant, radar on, PD armed).
 
 **Implementation note:** postures are data: an ordered list of `(condition, order, param)` rules evaluated against **station knowledge only**. New postures can be added without code changes, and modders can write their own.
+
+### 4.8 Objectives, pipelines and links
+
+The captain's main tool. An **objective** is given to a group of stations written as a **pipeline**: `sens | ew find`, `sens | tac | helm attack`, `ew | helm evade`, `eng | ew | helm hide`. A running objective is a **job** (numbered; `jobs` lists them, `break N|name|all` ends them). Tasking costs the captain 1 tick (2 for three or more stations). A station works one job at a time; a job's rules **replace** the station's posture while it runs, and include the safety rules that station needs.
+
+Stations piped together **link**, with mechanical effects:
+
+| Link | Effect |
+|---|---|
+| sens → tac | Sensors' track feeds fire control every tick (no hand-offs) |
+| sens + ew (find) | Emitter bearings fused: passive sensitivity ×2 |
+| helm + tac (attack) | Helm cuts the drive and stops jinking when Tactical has a shot; railgun dispersion × (1 + a/0.5 m/s²) for own acceleration a |
+| ew → helm (evade) | Helm jinks only on EW's warnings; without EW it jinks constantly |
+
+Officers in a job talk to each other ("HELM → TAC: steady, take the shot"). A player manning a station in a job gets the job's cues and those messages; players at stations can also send **requests** to other stations (`@helm throttle 0`, 1 tick of their station's time).
+
+Objectives are data (`Objective`: rules per station, using the same rule engine as postures, plus `with-<station>` membership conditions).
 
 ---
 
@@ -483,9 +491,11 @@ docs/                  this document, model notes, scenario authoring guide
 | **M2 Decision layer + shell** ✅ | Orders, captain and station busy model and queues, advance modes, log, reports, queries; command parser, registry, role permissions, global commands, completion |
 | **M3 Crew doctrine** ✅ | Posture rule engine, default and optimized postures, ship-wide postures |
 | **M4 Playable slice** ✅ | Captain role end to end, station roles playable, Picket Duty, enemy AI, win/lose |
-| **M5 Balance** | Headless bot runs, tuning against the calibration targets above |
-| **M6 Depth** | Named officers and traits, more one-off scenarios, scenario authoring guide |
-| **M7 AI captain / multiplayer** | AI captain that gives orders to a human playing a station, then one player per station over the network |
+| **M5 Objectives** ✅ | Reactive postures; captain objectives as pipelines (find, attack, evade, hide); links between piped stations; station-to-station requests; Tab completion menu |
+| **M6 Standing links** | `link sens > tac`-style permanent data feeds the captain wires up, independent of objectives |
+| **M7 Balance** | Headless bot runs, tuning against the calibration targets above |
+| **M8 Depth** | Named officers and traits, more one-off scenarios, scenario authoring guide |
+| **M9 AI captain / multiplayer** | AI captain that gives orders to a human playing a station, then one player per station over the network |
 
 ---
 
@@ -515,6 +525,7 @@ docs/                  this document, model notes, scenario authoring guide
 | D20 | New log text types out (default ~700 chars/s, capped at 2.5 s per command) and dashboard/pane lines that changed since the last command are highlighted, so the player can see what a command changed. Never blocks input | 2026-12-06 |
 | D21 | Panes keep one snapshot per tick (120 ticks) at their last drawn size, taken by a game end-of-tick hook. Looking back is free and stays on the same moment as time passes | 2026-12-06 |
 | D22 | The manual's numbers are generated from `sim.DefaultSpec()` and the sim constants (reference chapters), so they cannot drift from the game; every hand-written chapter ends with examples | 2026-12-06 |
+| D23 | Postures are reactive only; proactive work is captain objectives given as pipelines (`sens \| tac \| helm attack`). Piped stations link with real effects (FC feed, sensor fusion, steady platform, cued evasion). Firing while accelerating widens dispersion so Helm–Tactical coordination matters | 2026-12-06 |
 
 ## 12. Open questions
 

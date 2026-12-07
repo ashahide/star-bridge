@@ -60,6 +60,12 @@ func StationSheet(st, viewer Role) []string {
 		out = append(out, fmt.Sprintf("%s (%s) orders (not your station):", st, st.Short()))
 	}
 	out = append(out, OrderLines(st)...)
+	if auth := AuthorityFor(st); len(auth) > 0 {
+		out = append(out, fmt.Sprintf("Captain's authority over %s (@%s <order> or just <order>, captain only):", st, at))
+		for _, d := range auth {
+			out = append(out, Entry(d.Usage(), OrderCost(d), d.Summary)...)
+		}
+	}
 	if viewer == Captain || viewer == Neutral {
 		out = append(out, fmt.Sprintf("Questions (captain: ask %s <topic> [key=value], 1 tick):", at))
 	} else {
@@ -90,6 +96,23 @@ func StationSheet(st, viewer Role) []string {
 			name += " *"
 		}
 		out = append(out, Entry(name, "", p.Summary)...)
+	}
+	return out
+}
+
+// authority maps stations to the captain-only orders that govern them, so
+// "@tac roe free" works and Tactical's help lists weapons free/hold.
+var authority = map[Role][]string{Tactical: {"roe"}, Engineering: {"authorize"}}
+
+// AuthorityFor lists the captain's authority orders over station st.
+func AuthorityFor(st Role) []*OrderDef {
+	var out []*OrderDef
+	for _, verb := range authority[st] {
+		for _, d := range OrdersFor(Captain) {
+			if d.Verb == verb {
+				out = append(out, d)
+			}
+		}
 	}
 	return out
 }

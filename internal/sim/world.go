@@ -226,6 +226,7 @@ func (w *World) fuse(s *Ship, id int, z Vec2, sigma float64) {
 func (w *World) sense(s *Ship) {
 	now := w.Time()
 	eff := s.Integrity[SysSensors] * s.Satisfaction[LoadSensors]
+	passiveEff := eff * math.Max(1, s.SensorFusion)
 	active := (s.SensorsActive || s.ActivePulse) && !s.EMCON
 	for _, o := range w.Ships {
 		if o == s || !o.Alive() {
@@ -238,7 +239,7 @@ func (w *World) sense(s *Ship) {
 			continue
 		}
 		r := s.Pos.Dist(o.Pos)
-		if snr := PassiveSNR(o.IRSignature(), o.EMSignature(), r, eff); w.Rng.Float64() < DetectProb(snr) {
+		if snr := PassiveSNR(o.IRSignature(), o.EMSignature(), r, passiveEff); w.Rng.Float64() < DetectProb(snr) {
 			sig := PassiveSigma(r, snr)
 			w.fuse(s, o.ID, w.noisy(w.measurementSource(o), sig), sig)
 		}

@@ -8,6 +8,7 @@
 package shell
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -102,7 +103,10 @@ type Shell struct {
 	// TextSpeed is how fast new log text types out, in characters per
 	// second (0: instantly). The UI reads it; textspeed sets it.
 	TextSpeed int
-	cmds      []*Command
+
+	// Chatter shows officers' routine doctrine actions in the bridge log.
+	Chatter bool
+	cmds    []*Command
 }
 
 // New creates a shell for g with global and station commands registered.
@@ -244,6 +248,9 @@ func (s *Shell) Exec(line string) Result {
 	s.History = append(s.History, line)
 	s.execLine(line, &res, 0)
 	for _, e := range s.Game.DrainLog() {
+		if e.Routine && !s.Chatter {
+			continue
+		}
 		res.Lines = append(res.Lines, Line{Kind: Event, Level: e.Level, Text: fmt.Sprintf("T+%03d %s", e.Tick, e.Text)})
 	}
 	return res
@@ -274,9 +281,38 @@ func (s *Shell) execLine(line string, res *Result, depth int) {
 	}
 }
 
+// pipelineWords rewrites a pipeline, "sens | tac | helm attack [?]", as the
+// captain's task order.
+func pipelineWords(words []string) ([]string, error) {
+	usage := errors.New("usage: station | station ... objective   e.g. sens | ew find, sens | tac | helm attack")
+	parts := strings.Split(strings.Join(words, " "), "|")
+	var stations []string
+	for _, p := range parts[:len(parts)-1] {
+		f := strings.Fields(p)
+		if len(f) != 1 {
+			return nil, usage
+		}
+		stations = append(stations, f[0])
+	}
+	last := strings.Fields(parts[len(parts)-1])
+	if len(last) < 2 {
+		return nil, usage
+	}
+	stations = append(stations, last[0])
+	out := []string{"task", last[1], strings.Join(stations, "|")}
+	return append(out, last[2:]...), nil
+}
+
 func (s *Shell) run(words []string, res *Result) error {
 	if len(words) == 0 {
 		return nil
+	}
+	// "sens | tac | helm attack" is "task attack sens|tac|helm".
+	if strings.Contains(strings.Join(words, " "), "|") {
+		var err error
+		if words, err = pipelineWords(words); err != nil {
+			return err
+		}
 	}
 	// "@eng reactor 60" is "order eng reactor 60".
 	if st, ok := strings.CutPrefix(words[0], "@"); ok {
@@ -424,6 +460,9 @@ func (s *Shell) Complete(input string) (string, []string) {
 // candidates lists completions for the next word after words.
 func (s *Shell) candidates(words []string) []string {
 	r := s.Game.Role
+	if r == game.Captain && inPipeline(words) {
+		return pipelineCandidates(words)
+	}
 	if len(words) == 0 {
 		var out []string
 		for _, c := range s.Commands() {
@@ -434,10 +473,13 @@ func (s *Shell) candidates(words []string) []string {
 		for a := range s.Aliases {
 			out = append(out, a)
 		}
-		if r == game.Captain {
-			for _, st := range []string{"@helm", "@tac", "@eng", "@sens", "@ew"} {
+		for _, st := range []string{"@helm", "@tac", "@eng", "@sens", "@ew"} {
+			if st != "@"+strings.ToLower(r.Short()) {
 				out = append(out, st)
 			}
+		}
+		if r == game.Captain {
+			out = append(out, pipeStations...)
 		}
 		sort.Strings(out)
 		return out

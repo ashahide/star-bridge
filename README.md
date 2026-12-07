@@ -6,7 +6,7 @@ Star Bridge is a turn-based, text-driven bridge simulator. You play one bridge p
 
 Time moves in discrete **ticks**, and every decision costs some. Stations can only do one thing at a time, information is never free, and each officer sees more of their own domain than the captain ever will. The captain's job is to synthesize conflicting reports into good decisions before the clock runs out.
 
-> **Status: early development (milestone M4).** Playable: the Picket Duty mission against a raider that fights back, as captain or any station, with crew doctrine, panes and a full manual. Balance work (M5) is next. See the [design document](docs/DESIGN.md) and its roadmap.
+> **Status: early development (milestone M5).** Playable: the Picket Duty mission against a raider that fights back, as captain or any station. The captain commands by objectives given to piped stations (`sens | tac | helm attack`); officers react on their own. Panes, Tab completion and a full manual. Standing links (M6) and balance (M7) are next. See the [design document](docs/DESIGN.md) and its roadmap.
 
 ## Install
 

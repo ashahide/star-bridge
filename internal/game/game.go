@@ -53,6 +53,9 @@ type LogEntry struct {
 	Source Role
 	Level  Level
 	Text   string
+	// Routine marks officers' doctrine actions: the bridge log hides them
+	// unless chatter is on (they stay in the log and the crew panel).
+	Routine bool
 }
 
 // Outcome is how the mission ended.
@@ -96,6 +99,10 @@ type Game struct {
 	log     []LogEntry
 	unread  int // entries not yet drained by the UI
 	history History
+
+	jobs    []*Job // running objectives
+	nextJob int
+	ruleJob *Job // job whose rules are being evaluated (membership metrics)
 
 	lastContact int // last tick Sensors held a contact
 	lastScan    int // last tick Sensors pulsed
@@ -169,6 +176,12 @@ func ParseStation(s string) (Role, error) {
 
 // --- Log -------------------------------------------------------------------
 
+// logRoutine logs an officer's routine doctrine action.
+func (g *Game) logRoutine(src Role, format string, a ...any) {
+	g.logf(src, Info, format, a...)
+	g.log[len(g.log)-1].Routine = true
+}
+
 func (g *Game) logf(src Role, lvl Level, format string, a ...any) {
 	g.log = append(g.log, LogEntry{Tick: g.Tick, Source: src, Level: lvl, Text: fmt.Sprintf(format, a...)})
 	g.unread++
@@ -235,6 +248,7 @@ func (g *Game) step() []Role {
 	if id, _ := g.primaryContact(); id >= 0 {
 		g.lastContact = g.Tick
 	}
+	g.runLinks()
 	freed := g.processOrders()
 	g.runDoctrine()
 	g.updateCrew()

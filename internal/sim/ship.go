@@ -152,6 +152,9 @@ type Ship struct {
 
 	// Sensors and EW
 	SensorsActive bool // continuous active radar
+	// SensorFusion multiplies passive sensitivity (≥1) when Sensors and EW
+	// fuse their data; set by the game each tick.
+	SensorFusion  float64
 	ActivePulse   bool // one active pulse on the next sensing pass
 	FCLock        bool // fire-control radar on FCTarget
 	Jamming, ECCM bool

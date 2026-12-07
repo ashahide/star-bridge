@@ -26,6 +26,7 @@ func Chapters() []Chapter {
 		text("time", "Time, ticks and orders", timeText),
 		{Slug: "missions", Title: "Missions and the enemy", Lines: missionsChapter},
 		text("captain", "Commanding the ship", captainText),
+		{Slug: "objectives", Title: "Objectives, pipelines and links", Lines: objectivesChapter},
 		text("reports", "Reading reports", reportsText),
 		{Slug: "doctrine", Title: "Crew doctrine and postures", Lines: doctrineChapter},
 	}
@@ -113,6 +114,16 @@ func missionsChapter() []string {
 	}
 	out = append(out, "")
 	return append(out, lines(enemyText)...)
+}
+
+func objectivesChapter() []string {
+	out := lines(objectivesText)
+	for _, o := range game.Objectives() {
+		out = append(out, "")
+		out = append(out, game.ObjectiveLines(o, true)...)
+	}
+	out = append(out, "")
+	return append(out, lines(objectivesExamples)...)
 }
 
 func doctrineChapter() []string {

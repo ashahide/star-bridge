@@ -75,8 +75,63 @@ func TestAuthorityMessages(t *testing.T) {
 	if e := firstError(helm.Exec("reactor 60")); !strings.Contains(e, "not your station") {
 		t.Errorf("helm should be refused, got %q", e)
 	}
-	if e := firstError(helm.Exec("order eng reactor 60")); !strings.Contains(e, "not your station") && !strings.Contains(e, "Captain") {
-		t.Errorf("only the captain may relay, got %q", e)
+	// Stations can REQUEST things of other stations (1 tick of their time).
+	out := helm.Exec("@eng reactor 60")
+	if e := firstError(out); e != "" {
+		t.Fatalf("station request: %s", e)
+	}
+	if cur := helm.Game.Status(game.Helm).Current; cur == nil || cur.Relay == nil {
+		t.Fatal("the request should occupy Helm for a tick")
+	}
+	helm.Exec("x -n 2")
+	if helm.Game.Ship.ReactorSet != 0.6 {
+		t.Errorf("Engineering should act on Helm's request, reactor %.2f", helm.Game.Ship.ReactorSet)
+	}
+	if e := firstError(helm.Exec("@helm throttle 10")); !strings.Contains(e, "your own station") {
+		t.Errorf("requesting your own station: %q", e)
+	}
+}
+
+func TestPipelines(t *testing.T) {
+	s := newTest(game.Captain)
+	if e := firstError(s.Exec("sens | tac | helm attack ?")); e != "" {
+		t.Fatalf("preview: %s", e)
+	}
+	if e := firstError(s.Exec("sens | ew find")); e != "" {
+		t.Fatal(e)
+	}
+	s.Exec("x -n 1")
+	if j := s.Game.JobOf(game.EW); j == nil || j.Pipeline() != "sens | ew find" {
+		t.Fatalf("job: %v", j)
+	}
+	if out := text(s.Exec("jobs")); !strings.Contains(out, "JOB 1") || !strings.Contains(out, "fused") {
+		t.Errorf("jobs view:\n%s", out)
+	}
+	for _, bad := range []string{"sens | | find", "sens |", "helm | find", "sens | ew warp"} {
+		if e := firstError(s.Exec(bad)); e == "" {
+			t.Errorf("%q should be refused", bad)
+		}
+	}
+	if out := text(s.Exec("help attack")); !strings.Contains(out, "helm + tac") {
+		t.Errorf("help attack:\n%s", out)
+	}
+	// Completion walks the pipeline: station, |, station, objective.
+	_, items := s.Menu("sens ")
+	if len(items) == 0 || items[0].Text != "|" {
+		t.Fatalf("after a station: %+v", items)
+	}
+	_, items = s.Menu("sens | ")
+	if len(items) != 5 {
+		t.Errorf("after |: %+v", items)
+	}
+	_, items = s.Menu("sens | ew f")
+	if len(items) != 1 || items[0].Text != "find" || items[0].Desc == "" {
+		t.Errorf("objective: %+v", items)
+	}
+	s.Exec("break all")
+	s.Exec("x -n 1")
+	if len(s.Game.Jobs()) != 0 {
+		t.Error("break all")
 	}
 }
 
@@ -391,5 +446,39 @@ func TestTextSpeed(t *testing.T) {
 	}
 	if e := firstError(s.Exec("textspeed warp")); e == "" {
 		t.Error("unknown speed should be refused")
+	}
+}
+
+func TestROEUnderTactical(t *testing.T) {
+	s := newTest(game.Captain)
+	if out := text(s.Exec("help tac")); !strings.Contains(out, "roe <hold|free>") {
+		t.Errorf("help tac should list roe:\n%s", out)
+	}
+	_, items := s.Menu("@tac r")
+	found := false
+	for _, it := range items {
+		if it.Text == "roe" && strings.Contains(it.Desc, "authority") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("Tab under @tac should offer roe: %+v", items)
+	}
+	if _, items := s.Menu("@tac roe "); len(items) != 2 {
+		t.Errorf("roe values: %+v", items)
+	}
+	if e := firstError(s.Exec("@tac roe free")); e != "" {
+		t.Fatal(e)
+	}
+	s.Exec("x -n 1")
+	if !s.Game.WeaponsFree {
+		t.Error("@tac roe free should free weapons")
+	}
+	tac := newTest(game.Tactical)
+	if e := firstError(tac.Exec("@tac roe free")); e == "" {
+		e = firstError(tac.Exec("@eng authorize on"))
+		if e == "" {
+			t.Error("only the captain sets ROE and overrides")
+		}
 	}
 }

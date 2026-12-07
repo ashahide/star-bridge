@@ -6,7 +6,7 @@ Thanks for your interest! The game is early, so the [design document](docs/DESIG
 
 - **Package boundaries matter.** `sim` knows nothing about stations or UI. `game` decides who knows what and never hands ground truth to the UI. `shell` turns text into orders. `ui` only renders. Keep new code on the right side of these lines.
 - **Determinism.** All randomness goes through the game's seeded RNG, so a seed plus a command log replays exactly. Don't use the global `math/rand` functions in `sim` or `game`.
-- **Physics should be legible.** Prefer simple algebraic or low-order ODE models with documented constants and units (SI internally). Add a test that checks the model against a known result.
+- **Physics should be legible.** Prefer simple algebraic relations and per-tick difference equations (no ODE solvers or substeps; see design §5) with documented constants and units (SI internally). Add a test that checks the model against a known result.
 - **Design changes go in the doc.** If you change a mechanic, update `docs/DESIGN.md`, and add an entry to its decisions log when it settles a question.
 
 ## Workflow

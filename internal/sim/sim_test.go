@@ -6,35 +6,6 @@ import (
 	"testing"
 )
 
-func TestRK4ExponentialDecay(t *testing.T) {
-	// dy/dt = -k y  =>  y(t) = exp(-k t)
-	const k = 0.7
-	f := func(_ float64, y, dy []float64) { dy[0] = -k * y[0] }
-	var rk RK4
-	y := []float64{1}
-	h, tEnd := 0.1, 5.0
-	for t := 0.0; t < tEnd-1e-9; t += h {
-		rk.Step(f, t, h, y)
-	}
-	want := math.Exp(-k * tEnd)
-	if err := math.Abs(y[0] - want); err > 1e-6 {
-		t.Fatalf("y(5) = %.9f, want %.9f (err %.2e)", y[0], want, err)
-	}
-}
-
-func TestRK4HarmonicOscillatorEnergy(t *testing.T) {
-	// x'' = -x ; energy (x^2 + v^2)/2 should be nearly conserved.
-	f := func(_ float64, y, dy []float64) { dy[0], dy[1] = y[1], -y[0] }
-	var rk RK4
-	y := []float64{1, 0}
-	for i := 0; i < 10000; i++ { // ~16 periods with h = 0.01
-		rk.Step(f, 0, 0.01, y)
-	}
-	if e := (y[0]*y[0] + y[1]*y[1]) / 2; math.Abs(e-0.5) > 1e-6 {
-		t.Fatalf("energy drifted to %.9f", e)
-	}
-}
-
 func TestWrapAndCompass(t *testing.T) {
 	for _, tc := range []struct{ in, want float64 }{
 		{0, 0}, {math.Pi, math.Pi}, {-math.Pi, math.Pi}, {3 * math.Pi, math.Pi}, {2*math.Pi + 0.5, 0.5}, {-0.5, -0.5},

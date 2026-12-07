@@ -1,11 +1,16 @@
 // Package sim contains the physical simulation behind Star Bridge.
 //
 // Everything in this package is UI-agnostic and deterministic given a seeded
-// RNG. Models are deliberately simple (algebraic relations and low-order ODEs)
-// but physically motivated: Newtonian motion with the rocket equation, a lumped
-// thermal model with Stefan–Boltzmann radiators, a first-order reactor
-// response, an inverse-square / radar-equation sensor model and a
-// constant-velocity Kalman filter for tracks.
+// RNG. Time is fully discrete: state exists only at tick boundaries and each
+// tick (Dt seconds) applies one explicit update rule per quantity. There is no
+// ODE solver and there are no substeps (design §5, decision D12). Closed forms
+// are used only where one exists for a single tick: the rocket equation, the
+// first-order lag, straight-line closest approach.
+//
+// Models are simple but physically motivated: Newtonian motion with point-mass
+// gravity from bodies on rails, a lumped coolant loop with Stefan–Boltzmann
+// radiators, a lagged reactor, a prioritized power bus, inverse-square and
+// radar-equation detection with jamming, and constant-velocity Kalman tracks.
 //
 // Coordinate convention: +X is "east", +Y is "north", angles are mathematical
 // (radians, counter-clockwise from +X). The UI converts to compass bearings.

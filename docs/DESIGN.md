@@ -11,7 +11,7 @@ Star Bridge is a terminal game about running the bridge of a future naval starsh
 - **The captain synthesizes.** Each station sees *more detail* than the captain. The captain **never sees a station console directly**. The captain only gets synthesized, time-stamped, sometimes stale **reports and recommendations**, and the stations' recommendations often conflict. The captain can **query** an officer for more detail, but that costs time. To make good decisions, the captain has to weigh several partial viewpoints against each other.
 - **Crew with doctrine.** Stations aren't idle puppets. Each officer runs a **doctrine** (a default posture plus a few optimized ones such as defense, speed or stealth) and acts on their own between captain orders.
 - **Played by typing commands.** A shell-like prompt with a broad set of global commands that work everywhere, plus a command set specific to each station. The role you play decides what you are allowed to do (§7).
-- **Real (but abstract) physics.** Vectors, the rocket equation, Stefan–Boltzmann heat rejection, a first-order reactor response, radar and inverse-square detection, and Kalman-filter tracks. The models are simple algebraic relations and low-order ODEs that the player can feel and reason about.
+- **Real (but abstract) physics.** Vectors, the rocket equation, Stefan–Boltzmann heat rejection, a first-order reactor response, radar and inverse-square detection, and Kalman-filter tracks. The models are **fully discretized**: simple algebraic relations and difference equations applied once per tick, so the player can feel them and reason about them, and you can check every step by hand.
 - **One installable binary.** Pure Go, `go install`-able, runs in any modern terminal. Open source (Apache-2.0).
 
 ### Design pillars
@@ -31,7 +31,7 @@ Star Bridge is a terminal game about running the bridge of a future naval starsh
  │                          time)                                  │
  │ 2. Decide               (direct orders, postures, alert, ROE)   │
  │ 3. Advance time         (1 tick, or "until something happens")  │
- │ 4. Orders complete, officers act on doctrine, sim integrates,   │
+ │ 4. Orders complete, officers act on doctrine, sim updates,     │
  │    events fire, reports update                                  │
  └─────────────────────────────────────────────────────────────────┘
 ```
@@ -215,27 +215,34 @@ The interesting conflicts appear *between* postures. Cold running Engineering wi
 
 ## 5. Simulation models
 
-Everything lives in `internal/sim`, with no UI dependencies, and is deterministic given a seed. Each tick is integrated as 20 substeps of 0.5 s with RK4.
+Everything lives in `internal/sim`, with no UI dependencies, and is deterministic given a seed.
 
-### 5.1 Ship state (ODE)
+**Fully discrete time (D12).** The simulation has no ODE solver and no substeps. State exists only at tick boundaries `k`, and each tick applies one explicit update rule per quantity with Δt = 10 s. Every rule is a difference equation or an algebraic relation. Continuous physics shows up only where a closed form exists for a single tick (rocket equation, first-order lag, straight-line closest approach). That keeps the model:
+- **aligned with play:** the world changes exactly when decisions resolve;
+- **legible:** each readout can be explained as "last tick's value plus this tick's change";
+- **cheap and exactly reproducible:** one update per tick, integer tick counters, seeded RNG.
 
-State vector: `[x, y, vx, vy, θ, m_fuel, T_coolant, P_e, E_cap]`
+### 5.1 Ship state (per-tick update)
 
-| Equation | Model |
-|---|---|
-| `dr/dt = v` | Kinematics |
-| `dv/dt = (F_main·ĥ + F_lat·n̂) / m + Σ g_i(r)` | Thrust along heading; lateral jinks when evasive; gravity from scenario bodies (§5.7) |
-| `dθ/dt = clamp(k·wrap(θ* − θ), ±ω_max)` | Rate-limited turn |
-| `dm/dt = −|F| / (Isp·g₀)` | Rocket equation; Δv = Isp·g₀·ln(m/m_dry) |
-| `dP_e/dt = (s·P_max·η_reactor − P_e) / τ` | First-order reactor response |
-| `C·dT/dt = P_e/ε + Q_drive − εσA(T⁴ − T_bg⁴)` | Lumped coolant loop, Stefan–Boltzmann rejection |
-| `dE/dt = P_charge·sat − λE` | Capacitor bank with leakage |
+State at tick `k`: position **r**, velocity **v**, heading θ, fuel m_f, coolant temperature T, reactor electric output P_e, and capacitor energy E. Each tick applies these updates in order:
+
+| # | Update | Model |
+|---|---|---|
+| 1 | Allocate power from `P_e[k]` (§5.2) | Gives each load its satisfaction `sat` for this tick |
+| 2 | `θ[k+1] = θ[k] + clamp(wrap(θ* − θ[k]), ±ω_max·Δt)` | Rate-limited turn; a turn finishes on the tick it comes within reach |
+| 3 | `m[k+1] = m[k] − min(m_f, |F|·Δt / (Isp·g₀))` | Propellant used this tick |
+| 4 | `Δv_thrust = Isp·g₀·ln(m[k]/m[k+1])` along heading (plus lateral jink) | Exact rocket equation over the tick |
+| 5 | `v[k+1] = v[k] + Δv_thrust + Σ g_i(r[k])·Δt` | Velocity first… |
+| 6 | `r[k+1] = r[k] + v[k+1]·Δt` | …then position (semi-implicit / symplectic Euler: orbits stay bounded over hundreds of ticks) |
+| 7 | `P_e[k+1] = P_e[k] + α·(s·P_max·η_reactor − P_e[k])`, `α = 1 − e^(−Δt/τ)` | First-order reactor lag in discrete form (α ≈ 0.39 per tick for τ = 20 s) |
+| 8 | `T[k+1] = T[k] + Δt·(P_e/ε + Q_drive − εσA(T[k]⁴ − T_bg⁴)) / C` | Lumped coolant loop with Stefan–Boltzmann rejection (explicit step; stable for the game's constants, checked by a test) |
+| 9 | `E[k+1] = min(E_max, (1 − λΔt)·E[k] + P_charge·sat·Δt)` | Capacitor bank with leakage |
 
 Starting constants: m_dry 2,000 t, fuel 150 t, thrust 4 MN (~0.19 g), Isp 3,000 s, P_max 500 MWe at 35% efficiency, C = 2.5×10⁸ J/K, radiators 20,000 m² deployed vs 1,500 m² stowed.
 
 Design targets these produce:
 - Reactor at 40% with radiators **deployed** gives an equilibrium of ~865 K (safe).
-- The same reactor with radiators **stowed** heads toward ~1,650 K and crosses critical (1,300 K) in ~30 ticks. **Running dark has a clock on it.**
+- The same reactor with radiators **stowed** heads toward ~1,650 K and crosses critical (1,300 K) in ~34 ticks and trips the SCRAM at ~47. **Running dark has a clock on it.**
 - Thresholds: 1,100 K warning; >1,300 K random subsystem degradation; 1,450 K auto-SCRAM (unless overridden); 1,700 K containment failure (game over).
 
 ### 5.2 Power bus
@@ -255,9 +262,9 @@ Calibration targets: a cold, coasting ship is passively detected at ~150–200 k
 Per-axis constant-velocity Kalman filter (state `[p, v]`, process noise from assumed target acceleration). Tracks coast between measurements, and their covariance grows. Prediction includes **known gravity** from scenario bodies (it is charted), so only unmodelled thrust counts as process noise. A track is dropped when σ exceeds ~150 km. *(Track type already exists in `internal/sim/track.go`.)*
 
 ### 5.5 Weapons
-- **Railgun:** time of flight from estimated range / slug speed (15 km/s). The aim point is the FC track extrapolated. The actual miss is the distance between the true target position (including its *real* acceleration and jinks) and the aim point, plus dispersion. A hit lands if the miss is less than the target's effective radius (larger with radiators deployed).
+- **Railgun:** time of flight from estimated range / slug speed (8 km/s). The aim point is the FC track extrapolated. The actual miss is the distance between the true target position (including its *real* acceleration and jinks) and the aim point, plus dispersion. A hit lands if the miss is less than the target's effective radius (larger with radiators deployed). Calibration with a perfect track against a stowed target: ~100% inside 100 km either way; at 150 km 85% vs 71% evasive; at 200 km 66% vs 3% evasive. **Evasion and burns matter at long range, not up close.**
 - **Tactical's displayed Pk** = 1 − exp(−r² / 2σ²), with σ² = σ_pos² + (σ_vel·tof)² + (½·a_guess·tof²)² + dispersion². That is an *estimate*, and it can be optimistic.
-- **Missiles:** point masses with zero-effort-miss guidance and limited burn. Midcourse uses the launcher's coasted FC track, and the terminal seeker uses truth inside ~40 km. Hit detection uses closest approach within each substep. Point defense rolls a kill chance per substep inside 15 km.
+- **Missiles:** point masses with limited burn (250 m/s², 60 s). Guidance is evaluated once per tick: zero-effort-miss correction across the line of sight, plus a boost along it until 40% of the burn is left in reserve for terminal homing. Midcourse uses the launcher's coasted FC track, and the terminal seeker uses truth inside ~40 km. Missiles move once per tick like ships. A hit is resolved **within the tick** in closed form: if the straight-line relative path passes within the target radius plus the miss the seeker can still correct (`½·a_max·t²`, where t is the seeker's homing time before closest approach, computed from where the path enters seeker range), it hits. Seduction by decoys is rolled at seeker acquisition. Point defense rolls once per tick, with kill chance `1 − e^(−λ·t_inside)` for the time the missile spends inside 15 km. Calibration: undefended targets are nearly always hit; point defense kills ~40%; two decoys cut hits to ~30%.
 - **Damage:** hull points plus a random subsystem integrity hit. Integrity scales the subsystem's performance.
 
 ### 5.6 Crew
@@ -269,9 +276,9 @@ Per-axis constant-velocity Kalman filter (state `[p, v]`, process noise from ass
 The game stays **2D**, with a light orbital layer:
 
 - **Bodies on rails.** A scenario may define a few gravitating bodies (a moon, a gas giant, a station). Each is either fixed or on a precomputed circular orbit. They are never integrated, so they stay cheap and predictable.
-- **Point-mass gravity on ships, missiles, and slugs:** `g_i(r) = −GM_i (r − r_i) / |r − r_i|³`, summed over bodies and integrated in the same RK4 step as thrust. Missile guidance also accounts for it.
+- **Point-mass gravity on ships, missiles, and slugs:** `g_i(r) = −GM_i (r − r_i) / |r − r_i|³`, summed over bodies, evaluated at `r[k]`, and applied in the same per-tick velocity update as thrust (§5.1, step 5). Missile guidance also accounts for it.
 - **Orbital elements for Helm.** From specific energy `ε = v²/2 − GM/r` and angular momentum `h = r × v` relative to the dominant body: semi-major axis, eccentricity, periapsis/apoapsis, period, or "escape trajectory" when ε ≥ 0. Shown in `show orbit` and used by `helm periapsis` and Helm's advice ("Periapsis 180 km below the surface: impact in 22 ticks").
-- **Trajectory projection.** `project trajectory` integrates our ballistic path forward (no thrust) and draws it on the plot. Officers use the same projection for CPA and collision warnings.
+- **Trajectory projection.** `project trajectory` runs the same per-tick update forward on our ballistic path (no thrust) and draws it on the plot. Officers use the same projection for CPA and collision warnings.
 - **Line-of-sight occlusion.** Bodies block sensors: if the line between two objects crosses a body's radius, there is no detection, no radar, and no jamming. Hiding behind a moon is a real tactic, and it costs trajectory and time.
 - **Collision.** Crossing a body's radius destroys the ship (a defeat condition).
 
@@ -425,7 +432,7 @@ Panels render with threshold-colored bar gauges, sparklines (`▁▂▃▄▅▆
 
 ```
 cmd/starbridge/        main: flags (--seed, --scenario, --truth, --version)
-internal/sim/          physics: vec, RK4, ship ODE, power, thermal, detection,
+internal/sim/          physics: vec, per-tick ship update, power, thermal, detection,
                        tracks (Kalman), missiles, decoys, railgun, world tick
 internal/game/         decision layer: stations, order defs (duration / checks /
                        effects), order lifecycle, station knowledge, reports,
@@ -449,7 +456,7 @@ docs/                  this document, model notes, scenario authoring guide
 
 **Determinism:** a seeded PCG RNG plus an ordered order log gives exact replays. That is useful for bug reports and balance tests.
 
-**Testing:** unit tests for the models (RK4 accuracy, thermal equilibrium, rocket equation, Kalman convergence), game tests (durations, busy stations, auth checks), shell tests (parsing, abbreviations, role permissions, error messages), scripted replays (seed + command file), and headless "bot" playthroughs that check balance targets.
+**Testing:** unit tests for the update rules (thermal equilibrium, rocket equation, reactor lag, orbit stability, Kalman convergence), game tests (durations, busy stations, auth checks), shell tests (parsing, abbreviations, role permissions, error messages), scripted replays (seed + command file), and headless "bot" playthroughs that check balance targets.
 
 ---
 
@@ -467,7 +474,7 @@ docs/                  this document, model notes, scenario authoring guide
 | Milestone | Scope |
 |---|---|
 | **M0 Scaffold** ✅ | Module, CI, README, this doc, empty UI with header / output / prompt |
-| **M1 Physics core** | Ship ODE, power bus, thermal, detection, tracks, gravity bodies and occlusion, world tick, plus tests |
+| **M1 Physics core** ✅ | Per-tick ship update, power bus, thermal, detection, tracks, gravity bodies and occlusion, world tick, plus tests |
 | **M2 Decision layer + shell** | Orders, captain and station busy model and queues, advance modes, log, reports, queries; command parser, registry, role permissions, global commands, completion |
 | **M3 Crew doctrine** | Posture rule engine, default and optimized postures, ship-wide postures |
 | **M4 Playable slice** | Captain role end to end, station roles playable, Picket Duty, enemy AI, win/lose |
@@ -492,6 +499,7 @@ docs/                  this document, model notes, scenario authoring guide
 | D9 | Plain win/loss outcomes for now; no scoring | 2026-12-06 |
 | D10 | The clock only advances on explicit time commands (`wait`, `next`), even while the captain is busy | 2026-12-06 |
 | D11 | Each station (and the captain) has an order queue of up to 3 orders | 2026-12-06 |
+| D12 | The simulation is fully discretized: one explicit update rule per quantity per tick (Δt = 10 s). No ODE integration and no substeps | 2026-12-06 |
 
 ## 12. Open questions
 

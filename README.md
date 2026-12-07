@@ -51,7 +51,7 @@ make run        # build and play
 
 ```
 cmd/starbridge/   entry point and flags
-internal/sim/     physics: vectors, RK4 integrator, Kalman tracks, ship models
+internal/sim/     physics: vectors, per-tick update rules, Kalman tracks, ship models
 internal/game/    decision layer: roles, clock, orders, reports, doctrine
 internal/shell/   command language: parser, registry, role authority
 internal/ui/      Bubble Tea terminal interface

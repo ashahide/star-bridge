@@ -6,7 +6,7 @@ Star Bridge is a turn-based, text-driven bridge simulator. You play one bridge p
 
 Time moves in discrete **ticks**, and every decision costs some. Stations can only do one thing at a time, information is never free, and each officer sees more of their own domain than the captain ever will. The captain's job is to synthesize conflicting reports into good decisions before the clock runs out.
 
-> **Status: early development (milestone M3).** The physics, every station's command set, captain relays, reports, queries and crew doctrine (officers acting on their own postures) all work in a sandbox encounter. The enemy AI and real scenarios come next. See the [design document](docs/DESIGN.md) and its roadmap.
+> **Status: early development (milestone M4).** Playable: the Picket Duty mission against a raider that fights back, as captain or any station, with crew doctrine, panes and a full manual. Balance work (M5) is next. See the [design document](docs/DESIGN.md) and its roadmap.
 
 ## Install
 
@@ -24,6 +24,7 @@ Prebuilt binaries for Linux, macOS and Windows will be attached to [releases](ht
 starbridge                 # title menu: pick a role, read the manual
 starbridge --role eng      # skip the menu, play as engineering (capt, helm, tac, eng, sens, ew)
 starbridge --seed 4417     # replay a specific scenario seed
+starbridge --scenario sandbox   # training: the contact doesn't fight back
 starbridge --version
 ```
 

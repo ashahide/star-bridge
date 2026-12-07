@@ -60,9 +60,17 @@ var metrics = map[string]metric{
 	"reactor":    {Label: "reactor setting", Unit: "%", Fn: func(g *Game) float64 { return math.Round(g.Ship.ReactorSet * 100) }},
 	"scrammed":   {Label: "reactor scrammed", Not: "reactor running", Bool: true, Fn: func(g *Game) float64 { return b2f(g.Ship.Scrammed) }},
 	"override":   {Label: "override authorized", Not: "no override", Bool: true, Fn: func(g *Game) float64 { return b2f(g.Ship.Override) }},
-	"deficit":    {Label: "power deficit", Unit: "MW", Fn: func(g *Game) float64 { return math.Max(0, g.Ship.TotalDemand()-g.Ship.ReactorPe) / 1e6 }},
-	"damaged":    {Label: "a subsystem damaged", Not: "no damage", Bool: true, Fn: func(g *Game) float64 { return b2f(worstDamage(g) != "") }},
-	"flushes":    {Label: "coolant flushes left", Fn: func(g *Game) float64 { return float64(g.Ship.Flushes) }},
+	"reactor-short": {Label: "reactor set below demand", Not: "reactor setting covers demand", Bool: true, Fn: func(g *Game) float64 {
+		n, _ := strconv.Atoi(params["reactor-needed"](g))
+		return b2f(float64(n) > g.Ship.ReactorSet*100+0.5)
+	}},
+	"beacon-km":      {Label: "distance to beacon", Unit: "km", Fn: func(g *Game) float64 { return pick(g.Beacon != nil, g.Ship.Pos.Dist(g.BeaconPos())/1e3, 0) }},
+	"beacon-closing": {Label: "closing on the beacon", Unit: "m/s", Fn: beaconClosing},
+	"aim-beacon":     {Label: "bow off the beacon", Unit: "°", Fn: func(g *Game) float64 { return aimOff(g, "beacon") }},
+	"closing":        {Label: "closing speed", Unit: "m/s", Fn: closingSpeed},
+	"deficit":        {Label: "power deficit", Unit: "MW", Fn: func(g *Game) float64 { return math.Max(0, g.Ship.TotalDemand()-g.Ship.ReactorPe) / 1e6 }},
+	"damaged":        {Label: "a subsystem damaged", Not: "no damage", Bool: true, Fn: func(g *Game) float64 { return b2f(worstDamage(g) != "") }},
+	"flushes":        {Label: "coolant flushes left", Fn: func(g *Game) float64 { return float64(g.Ship.Flushes) }},
 
 	// Tactical: its fire-control track and weapons.
 	"fc-track":     {Label: "fire-control track", Not: "no fire-control track", Bool: true, Fn: func(g *Game) float64 { return b2f(g.Ship.FCTrack != nil && g.Ship.FCTrack.Valid) }},
@@ -164,6 +172,26 @@ func contactRange(g *Game) float64 {
 	return never
 }
 
+// beaconClosing is how fast we are closing on the beacon (m/s).
+func beaconClosing(g *Game) float64 {
+	if g.Beacon == nil {
+		return 0
+	}
+	rel := g.BeaconPos().Sub(g.Ship.Pos)
+	return rel.Dot(g.Ship.Vel.Sub(g.BeaconVel())) / math.Max(rel.Len(), 1)
+}
+
+// closingSpeed is how fast the contact's range is shrinking (m/s, from
+// Sensors' track; negative when opening).
+func closingSpeed(g *Game) float64 {
+	_, tr := g.primaryContact()
+	if tr == nil {
+		return 0
+	}
+	rel := tr.Pos.Sub(g.Ship.Pos)
+	return -rel.Dot(tr.Vel.Sub(g.Ship.Vel)) / math.Max(rel.Len(), 1)
+}
+
 func trackSigma(g *Game) float64 {
 	if _, tr := g.primaryContact(); tr != nil {
 		return tr.PosSigma() / 1e3
@@ -192,7 +220,7 @@ func handoffDue(g *Game) float64 {
 	if fc == nil || !fc.Valid || g.Ship.FCTarget != id {
 		return 1
 	}
-	return b2f(!g.Ship.FCLock && fc.PosSigma() > 2*tr.PosSigma()+500)
+	return b2f(!g.Ship.FCLock && fc.PosSigma() > 3*tr.PosSigma()+1000)
 }
 
 func missilesOut(g *Game) float64 {
@@ -365,10 +393,13 @@ var eccmRules = []Rule{
 
 var postures = map[Role][]Posture{
 	Helm: {
-		{Name: "hold", Summary: "Hold station: coast, and open the range if the contact will pass close", Rules: []Rule{
+		{Name: "hold", Summary: "Hold station near the beacon; open the range if the contact will pass close", Rules: []Rule{
 			{If: "contact cpa-km<30 cpa-ticks<15 aim-away>20", Do: "point away", Why: "contact will pass within 30 km"},
 			{If: "contact cpa-km<30 cpa-ticks<15 aim-away<=20 throttle<50", Do: "throttle 50", Why: "opening the range"},
-			{If: "throttle>0 cpa-km>=30", Do: "throttle 0", Why: "range is safe"},
+			{If: "beacon-km>350 beacon-closing<100 aim-beacon>20", Do: "point beacon", Why: "drifting from the beacon"},
+			{If: "beacon-km>350 beacon-closing<100 aim-beacon<=20 throttle<40", Do: "throttle 40", Why: "returning to the beacon"},
+			{If: "throttle>0 beacon-closing>=150", Do: "throttle 0", Why: "coasting back to the beacon"},
+			{If: "throttle>0 cpa-km>=30 beacon-km<=350", Do: "throttle 0", Why: "range is safe"},
 		}},
 		{Name: "evasive", Summary: "Jink whenever threatened", Rules: []Rule{
 			{If: "threat !evasive", Do: "evasive on", Why: "under threat"},
@@ -376,7 +407,8 @@ var postures = map[Role][]Posture{
 		}},
 		{Name: "intercept", Summary: "Close on the contact at full burn", Rules: []Rule{
 			{If: "contact aim-at>15", Do: "point at", Why: "bringing the bow onto the contact"},
-			{If: "contact aim-at<=15 throttle<100", Do: "throttle 100", Why: "closing"},
+			{If: "contact aim-at<=15 throttle<100 closing<400", Do: "throttle 100", Why: "closing"},
+			{If: "throttle>0 closing>=500", Do: "throttle 0", Why: "closing fast enough; coasting"},
 		}},
 		{Name: "economy", Summary: "Minimal burns, preserve Δv", Rules: []Rule{
 			{If: "throttle>0", Do: "throttle 0", Why: "saving fuel"},
@@ -393,6 +425,7 @@ var postures = map[Role][]Posture{
 		{Name: "defensive", Summary: "Point defense and capacitors first; fire only when fired upon", Rules: []Rule{
 			{If: "!pd", Do: "pd on", Why: "defense first"},
 			{If: "!charging slugs<4", Do: "charge on", Why: "capacitors low"},
+			{If: "fc-track targeted !fc-lock fc-sigma<20", Do: "lock", Why: "they are targeting us"},
 			{If: "fc-track locked-on pk>=30 slugs>=1", Do: "fire 1", Why: "they have a lock on us"},
 			{If: "fc-track inbound>0 pk>=30 slugs>=1", Do: "fire 1", Why: "we are under missile attack"},
 		}},
@@ -415,7 +448,7 @@ var postures = map[Role][]Posture{
 			{If: "coolant>1050 !radiators", Do: "radiators deploy", Why: "coolant high"},
 			{If: "heat-ticks<=3 flushes>0 coolant>1150", Do: "flush", Why: "heat damage imminent"},
 			{If: "heat-ticks<=10 radiators reactor>30", Do: "reactor 30", Why: "running too hot"},
-			{If: "deficit>0 coolant<950 reactor<100", Do: "reactor {reactor-needed}", Why: "power deficit"},
+			{If: "deficit>0 coolant<950 reactor-short", Do: "reactor {reactor-needed}", Why: "power deficit"},
 			repairRule,
 		}},
 		{Name: "max-power", Summary: "Run hot: full reactor, radiators out, accept heat risk", Rules: []Rule{
@@ -461,7 +494,7 @@ var postures = map[Role][]Posture{
 	EW: {
 		{Name: "standard", Summary: "ECCM when jammed, decoys against close missiles", Rules: append(slices.Clone(eccmRules),
 			Rule{If: "emcon", Do: "emcon off", Why: "no call for silence"},
-			Rule{If: "inbound>0 inbound-km<60 decoys>0 decoys-out<1", Do: "decoy", Why: "missile closing"},
+			Rule{If: "inbound>0 decoys>0 decoys-out<1", Do: "decoy", Why: "missiles inbound"},
 			Rule{If: "contact signal-age>=15", Do: "analyze", Why: "checking how well they track us"},
 		)},
 		{Name: "stealth", Summary: "EMCON, no jamming", Rules: append([]Rule{

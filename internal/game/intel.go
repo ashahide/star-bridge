@@ -51,7 +51,9 @@ func (in *intel) init() {
 // detected when their EM output would give a passive SNR above 3.
 func (in *intel) update(g *Game) {
 	me := g.Ship
-	clear(in.emissions)
+	prev := in.emissions
+	in.emissions = map[int]emissions{}
+	defer func() { in.callOut(g, prev) }()
 	eff := me.Integrity[sim.SysEW]
 	for _, o := range g.World.Ships {
 		if o == me || !o.Alive() || sim.Occluded(g.World.Bodies, me.Pos, o.Pos, g.World.Time()) {
@@ -67,6 +69,31 @@ func (in *intel) update(g *Game) {
 			Jamming:    o.Jamming && !o.EMCON,
 		}
 	}
+}
+
+// callOut has EW announce emitters switching on (design §4.6: the lock
+// warning is the most urgent thing EW says).
+func (in *intel) callOut(g *Game, prev map[int]emissions) {
+	for _, id := range sortedKeys(in.emissions) {
+		e, p, c := in.emissions[id], prev[id], Designation(id)
+		switch {
+		case e.FCLockOnUs && !p.FCLockOnUs:
+			g.logf(EW, Warning, "EW: fire-control lock on us from %s!", c)
+		case e.Jamming && !p.Jamming:
+			g.logf(EW, Caution, "EW: %s is jamming.", c)
+		case e.Radar && !p.Radar:
+			g.logf(EW, Caution, "EW: %s search radar active.", c)
+		}
+	}
+}
+
+func sortedKeys[V any](m map[int]V) []int {
+	ks := make([]int, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Ints(ks)
+	return ks
 }
 
 // --- Contacts as the stations know them ---------------------------------

@@ -54,3 +54,12 @@ func (h *History) trend(n int, f func(Snapshot) float64) float64 {
 	}
 	return (s[len(s)-1] - s[0]) / float64(len(s)-1)
 }
+
+// peakCoolant is the highest coolant temperature recorded.
+func (h *History) peakCoolant() float64 {
+	peak := 0.0
+	for _, s := range h.snaps {
+		peak = max(peak, s.CoolantT)
+	}
+	return peak
+}

@@ -182,11 +182,18 @@ func (w *World) thermalEffects(s *Ship) {
 // measurementSource picks what a sensor actually measured when it detected
 // target o: o itself or one of its decoys, weighted by signature.
 func (w *World) measurementSource(o *Ship) Vec2 {
+	return w.gatedSource(o, Vec2{}, math.Inf(1))
+}
+
+// gatedSource is measurementSource for a range-gated sensor (fire-control
+// radar): only decoys within gate of the predicted position can steal the
+// measurement.
+func (w *World) gatedSource(o *Ship, predicted Vec2, gate float64) Vec2 {
 	sig := func(ir, em float64) float64 { return ir*IRGain + em*EMGain }
 	total := sig(o.IRSignature(), o.EMSignature())
 	var ds []*Decoy
 	for _, d := range w.Decoys {
-		if d.Owner == o.ID {
+		if d.Owner == o.ID && (math.IsInf(gate, 1) || d.Pos.Dist(predicted) < gate) {
 			ds = append(ds, d)
 			total += sig(d.IR, d.EM)
 		}
@@ -261,7 +268,8 @@ func (w *World) sense(s *Ship) {
 			}
 			if snr := FCRadarGain * ActiveSNR(r, effW, jam); w.Rng.Float64() < DetectProb(snr) {
 				sig := ActiveSigma(r, snr)
-				fc.Update(w.noisy(w.measurementSource(o), sig), sig, now)
+				gate := math.Max(3*fc.PosSigma(), FCGate)
+				fc.Update(w.noisy(w.gatedSource(o, fc.Pos, gate), sig), sig, now)
 			}
 		}
 	}

@@ -76,6 +76,11 @@ func pointAngle(g *Game, mode string) (float64, error) {
 			a += math.Pi
 		}
 		return sim.WrapAngle(a), nil
+	case "beacon":
+		if g.Beacon == nil {
+			return 0, errors.New("no patrol beacon in this mission")
+		}
+		return g.BeaconPos().Sub(s.Pos).Angle(), nil
 	case "prograde", "retrograde":
 		v := s.Vel
 		if b := sim.DominantBody(g.World.Bodies, s.Pos, g.World.Time()); b != nil {
@@ -139,8 +144,8 @@ func helmOrders() {
 		Describe: func(v []Value) string { return fmt.Sprintf("throttle %.0f%%", v[0].N) },
 	})
 	point := &OrderDef{
-		Verb: "point", Role: Helm, Summary: "Point the bow at/away from the contact, or along the orbit",
-		Args: []Arg{{Name: "direction", Enum: []string{"at", "away", "prograde", "retrograde", "radial-in", "radial-out"}}},
+		Verb: "point", Role: Helm, Summary: "Point the bow at/away from the contact, at the beacon, or along the orbit",
+		Args: []Arg{{Name: "direction", Enum: []string{"at", "away", "beacon", "prograde", "retrograde", "radial-in", "radial-out"}}},
 		Check: func(g *Game, v []Value) error {
 			_, err := pointAngle(g, v[0].S)
 			return err

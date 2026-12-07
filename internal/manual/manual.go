@@ -22,6 +22,7 @@ func Chapters() []Chapter {
 	out := []Chapter{
 		text("quickstart", "Quick start", quickstart),
 		text("time", "Time, ticks and orders", timeText),
+		{Slug: "missions", Title: "Missions", Lines: missionsChapter},
 		text("captain", "Commanding the ship", captainText),
 		{Slug: "doctrine", Title: "Crew doctrine and postures", Lines: doctrineChapter},
 	}
@@ -122,6 +123,30 @@ Jamming degrades enemy radar but makes us loud. EMCON silences all our
 emitters. Decoys pull enemy tracks and missile seekers away from the ship.
 Signal analysis estimates how well the enemy is tracking us.`,
 }
+
+func missionsChapter() []string {
+	out := []string{
+		"Pick a mission from the New Game screen, or start one directly:",
+		"  starbridge --scenario picket --role captain --seed 4417",
+		"The same seed always gives the same encounter.",
+	}
+	for _, sc := range game.Scenarios() {
+		out = append(out, "", fmt.Sprintf("%s  (--scenario %s, %d ticks)", sc.Title, sc.Slug, sc.TickLimit), sc.Summary, "")
+		out = append(out, sc.Briefing...)
+	}
+	out = append(out, "")
+	return append(out, strings.Split(strings.TrimSpace(enemyText), "\n")...)
+}
+
+const enemyText = `
+THE ENEMY
+The raider is a frigate like ours, running the same physics with its own
+sensors. It cannot see what we do not emit: our heat, our drive plume and
+our radar are what give us away. It searches dark, engages once it has a
+good track (launching missiles in pairs, locking fire-control radar,
+jamming when it hears our radar) and breaks off when badly damaged.
+EW hears its radar, jammer and fire-control lock. A lock on us means
+slugs are coming.`
 
 func doctrineChapter() []string {
 	out := strings.Split(strings.TrimSpace(doctrineText), "\n")

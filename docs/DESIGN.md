@@ -298,6 +298,8 @@ The enemy runs the **same ship model** with a simple doctrine state machine (sea
 
 Scenarios can define gravitating bodies (§5.7). Picket Duty takes place near a small moon: the beacon sits in a slow orbit, the contact's approach curves, and the moon offers a place to hide from sensors at the cost of a more complicated trajectory.
 
+**M4 baseline (unattended captain, 40 seeds, Picket Duty).** Captain gives no orders except as noted; officers on doctrine. Weapons hold, routine: 20% survive to relief. Weapons free, routine: 42% win. Free + defense: 50%. Free + attack: 75%. Run silent with weapons hold: 0%. Doing nothing is punished; posture choice matters. M5 tunes these with bot runs.
+
 Future one-off scenarios: escort, blockade run, search-and-rescue in a debris field, gravity-well slingshot, and multi-contact fleet actions.
 
 ---
@@ -478,7 +480,7 @@ docs/                  this document, model notes, scenario authoring guide
 | **M1 Physics core** ✅ | Per-tick ship update, power bus, thermal, detection, tracks, gravity bodies and occlusion, world tick, plus tests |
 | **M2 Decision layer + shell** ✅ | Orders, captain and station busy model and queues, advance modes, log, reports, queries; command parser, registry, role permissions, global commands, completion |
 | **M3 Crew doctrine** ✅ | Posture rule engine, default and optimized postures, ship-wide postures |
-| **M4 Playable slice** | Captain role end to end, station roles playable, Picket Duty, enemy AI, win/lose |
+| **M4 Playable slice** ✅ | Captain role end to end, station roles playable, Picket Duty, enemy AI, win/lose |
 | **M5 Balance** | Headless bot runs, tuning against the calibration targets above |
 | **M6 Depth** | Named officers and traits, more one-off scenarios, scenario authoring guide |
 | **M7 AI captain / multiplayer** | AI captain that gives orders to a human playing a station, then one player per station over the network |
@@ -506,6 +508,8 @@ docs/                  this document, model notes, scenario authoring guide
 | D15 | A direct order on a *setting* (reactor, radiators, throttle, course, radar, jamming, EMCON, FC radar, …) is **held**: doctrine leaves it alone until the captain sets that station's posture again. Actions (fire, repair, scan, …) are not held. A direct order preempts any doctrine order in progress. `execute` does not stop for doctrine's own work | 2026-12-06 |
 | D16 | Doctrine rules are data: `If` (space-separated conditions over named, knowledge-only metrics, e.g. `coolant>1050 !radiators`), `Do` (an order line, with `{param}` placeholders) and `Why`. The station the player mans runs no doctrine | 2026-12-06 |
 | D17 | One time command, `execute` (alias `x`): bare runs until something needs the player; `-n N` runs exactly N ticks. Replaces `wait`/`next` | 2026-12-06 |
+| D18 | Fire-control radar is range-gated: only decoys within max(3σ, 2 km) of the predicted target can steal its measurements. Search sensors stay fully seducible. Without the gate one decoy permanently blinded an attacker's fire control | 2026-12-06 |
+| D19 | Scenarios are Go data (`Scenario`: briefing, clock, setup, checks). The enemy runs a search/engage/withdraw state machine on its own knowledge, one combat action at a time, and brakes into a ~70 km standoff | 2026-12-06 |
 
 ## 12. Open questions
 

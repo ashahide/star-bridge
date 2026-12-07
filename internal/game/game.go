@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"math"
 
 	"github.com/ashahide/star-bridge/internal/sim"
 )
@@ -98,30 +97,34 @@ type Game struct {
 	lastScan    int // last tick Sensors pulsed
 
 	viewCols, viewRows int // size hint for map panels (0: default)
+
+	scenario     *Scenario
+	enemies      []*enemyAI
+	Beacon       *sim.Body // patrol beacon (nil if the scenario has none)
+	beaconDist   float64
+	outsideTicks int // consecutive ticks outside the patrol zone
+	stats        stats
 }
 
-// New creates a game for the given role and seed, set in the M2 sandbox: our
-// frigate on patrol and one unidentified contact coasting toward us. Proper
-// scenarios arrive in M4.
+// New creates a sandbox game (the training scenario) for role and seed.
 func New(role Role, seed uint64) *Game {
-	w := sim.NewWorld(seed)
-	ship := w.AddShip(sim.NewShip("ISV Meridian", sim.DefaultSpec()))
-	ship.Heading, ship.TargetHeading = math.Pi/2, math.Pi/2
+	g, _ := NewScenario(sandbox.Slug, role, seed)
+	return g
+}
 
-	raider := w.AddShip(sim.NewShip("Raider", sim.DefaultSpec()))
-	// Coasting dark on a pass that misses us by ~40 km, CPA around T+45.
-	raider.Pos = sim.V(180e3, 240e3)
-	raider.Vel = sim.V(40e3, 0).Sub(raider.Pos).Norm().Scale(650)
-	raider.Heading = raider.Vel.Angle()
-	raider.TargetHeading = raider.Heading
-	raider.RadiatorsDeployed = false
-	raider.CoolantT = 600
-
+// NewScenario creates a game of the named scenario for role and seed.
+func NewScenario(slug string, role Role, seed uint64) (*Game, error) {
+	sc, err := FindScenario(slug)
+	if err != nil {
+		return nil, err
+	}
 	g := &Game{
-		Role: role, Seed: seed, ShipName: ship.Name, Scenario: "SANDBOX",
-		TickLimit: 90, World: w, Ship: ship, Alert: Yellow,
+		Role: role, Seed: seed, Scenario: sc.Title, scenario: sc,
+		TickLimit: sc.TickLimit, World: sim.NewWorld(seed), Alert: Yellow,
 		lastContact: -1000, lastScan: -1000,
 	}
+	sc.Setup(g)
+	g.ShipName = g.Ship.Name
 	for r := range g.stations {
 		g.stations[r] = &station{held: map[string]bool{}}
 		if ps := postures[Role(r)]; len(ps) > 0 {
@@ -129,8 +132,11 @@ func New(role Role, seed uint64) *Game {
 		}
 	}
 	g.intel.init()
-	ship.ReadinessLoad = g.Alert.readinessLoad()
-	g.logf(Captain, Info, "%s on patrol. All stations report ready.", ship.Name)
+	g.Ship.ReadinessLoad = g.Alert.readinessLoad()
+	if g.Beacon != nil {
+		g.beaconDist = g.Ship.Pos.Dist(g.BeaconPos())
+	}
+	g.logf(Captain, Info, "%s on station. All stations report ready.", g.Ship.Name)
 	if role != Captain {
 		// No captain to free weapons yet (AI captain is M7): standing orders.
 		g.WeaponsFree = true
@@ -138,7 +144,7 @@ func New(role Role, seed uint64) *Game {
 	}
 	g.refreshReports()
 	g.history.record(g)
-	return g
+	return g, nil
 }
 
 // Over reports whether the mission has ended.
@@ -217,6 +223,7 @@ func (g *Game) AdvanceUntilEvent(maxTicks int) (int, string) {
 // step runs one tick: world physics, events, orders, crew, reports.
 func (g *Game) step() []Role {
 	g.Ship.ReadinessLoad = g.Alert.readinessLoad()
+	g.runEnemies()
 	g.World.Step()
 	g.Tick = g.World.Tick
 	g.translateEvents(g.World.DrainEvents())
@@ -228,6 +235,7 @@ func (g *Game) step() []Role {
 	g.runDoctrine()
 	g.updateCrew()
 	g.watchdogs()
+	g.zoneWatch()
 	if g.Tick%ReportInterval == 0 {
 		g.refreshReports()
 	}
@@ -264,12 +272,16 @@ func (g *Game) watchdogs() {
 }
 
 func (g *Game) checkOutcome() {
-	switch {
-	case g.Ship.Destroyed:
+	if g.Over() {
+		return
+	}
+	if g.Ship.Destroyed {
 		g.Outcome, g.OutcomeText = Defeat, fmt.Sprintf("%s lost: %s.", g.Ship.Name, g.Ship.Cause)
-	case g.Tick >= g.TickLimit:
-		g.Outcome, g.OutcomeText = Victory, "Mission clock complete. Relief has arrived."
-	default:
+	} else if o, text := g.scenario.Check(g); o != Ongoing {
+		g.Outcome, g.OutcomeText = o, text
+	} else if g.Tick >= g.TickLimit {
+		g.Outcome, g.OutcomeText = Victory, g.scenario.TimeUp
+	} else {
 		return
 	}
 	lvl := Info
@@ -277,15 +289,14 @@ func (g *Game) checkOutcome() {
 		lvl = Critical
 	}
 	g.logf(Captain, lvl, "MISSION END: %s", g.OutcomeText)
+	for _, l := range g.Debrief() {
+		g.logf(Captain, Info, "%s", l)
+	}
 }
 
-// Briefing is the scenario briefing (design §6). Scenarios arrive in M4; this
-// describes the sandbox.
+// Briefing is the scenario briefing (design §6).
 func (g *Game) Briefing() []string {
-	return []string{
-		fmt.Sprintf("%s, %s. You are %s.", g.Scenario, g.ShipName, g.Role),
-		"An unidentified ship is coasting toward our patrol area. Find it, identify it,",
-		"and decide what to do about it. Keep the ship alive until the clock runs out.",
-		fmt.Sprintf("Mission clock: %s (%d s each).", fmtTicks(g.TickLimit), TickSeconds),
-	}
+	out := []string{fmt.Sprintf("%s, %s. You are %s.", g.Scenario, g.ShipName, g.Role)}
+	out = append(out, g.scenario.Briefing...)
+	return append(out, fmt.Sprintf("Mission clock: %s (%d s each).", fmtTicks(g.TickLimit), TickSeconds))
 }

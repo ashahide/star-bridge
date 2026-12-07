@@ -213,13 +213,36 @@ func (g *Game) plot(trs []*sim.Track, missiles []sim.Vec2, extra int) []string {
 	if cols%2 == 0 {
 		cols--
 	}
-	return plot(g.Ship, trs, missiles, rows, cols)
+	var scene mapScene
+	if g.Beacon != nil {
+		b := g.BeaconPos()
+		scene.beacon = &b
+	}
+	for _, b := range g.World.Bodies {
+		scene.bodies = append(scene.bodies, bodyMark{b.PosAt(g.World.Time()), b.Radius})
+	}
+	return plot(g.Ship, trs, missiles, scene, rows, cols)
+}
+
+// mapScene is the fixed geography a map shows: beacon and bodies (our own
+// navigation knowledge, not sensor data).
+type mapScene struct {
+	beacon *sim.Vec2
+	bodies []bodyMark
+}
+
+type bodyMark struct {
+	pos    sim.Vec2
+	radius float64
 }
 
 // plot draws a small character map centered on our ship, scaled to fit the
 // contacts, with uncertainty rings; × marks missiles.
-func plot(s *sim.Ship, trs []*sim.Track, missiles []sim.Vec2, rows, cols int) []string {
+func plot(s *sim.Ship, trs []*sim.Track, missiles []sim.Vec2, scene mapScene, rows, cols int) []string {
 	span := 10e3
+	if scene.beacon != nil {
+		span = math.Max(span, scene.beacon.Sub(s.Pos).Len()*1.25)
+	}
 	for _, tr := range trs {
 		span = math.Max(span, math.Max(tr.Pos.Sub(s.Pos).Len()*1.25, 3*tr.PosSigma()))
 	}
@@ -245,6 +268,22 @@ func plot(s *sim.Ship, trs []*sim.Track, missiles []sim.Vec2, rows, cols int) []
 			grid[y][x] = '·'
 		}
 	}
+	// Bodies: fill the cells inside them.
+	for _, b := range scene.bodies {
+		for y := range rows {
+			for x := range cols {
+				p := sim.V(float64(x-cx)/k, float64(cy-y)*2/k)
+				if p.Add(s.Pos).Dist(b.pos) < b.radius {
+					grid[y][x] = '░'
+				}
+			}
+		}
+	}
+	if scene.beacon != nil {
+		if x, y, ok := cell(scene.beacon.Sub(s.Pos)); ok {
+			grid[y][x] = '⊕'
+		}
+	}
 	for _, tr := range trs {
 		rel := tr.Pos.Sub(s.Pos)
 		// Uncertainty ring (1σ) around the estimate.
@@ -268,7 +307,14 @@ func plot(s *sim.Ship, trs []*sim.Track, missiles []sim.Vec2, rows, cols int) []
 	for i, r := range grid {
 		out[i] = string(r)
 	}
-	return append(out, fmt.Sprintf("ring = %s", fmtDist(span/2)))
+	legend := fmt.Sprintf("ring = %s", fmtDist(span/2))
+	if scene.beacon != nil {
+		legend += "  ⊕ beacon"
+	}
+	if len(scene.bodies) > 0 {
+		legend += "  ░ moon"
+	}
+	return append(out, legend)
 }
 
 // --- Helm ---
@@ -283,6 +329,9 @@ func (g *Game) panelNav() []string {
 	}
 	if id, t, d, ok := g.cpa(); ok {
 		out = append(out, fmt.Sprintf("%s CPA   %s in %s", Designation(id), fmtDist(d), fmtTicks(int(math.Round(t/sim.Dt)))))
+	}
+	if g.Beacon != nil {
+		out = append(out, g.beaconLines()...)
 	}
 	return out
 }

@@ -207,6 +207,9 @@ var topics = map[Role][]Topic{
 			}
 			return orbitLines(sim.OrbitAbout(b, g.Ship.Pos, g.Ship.Vel, g.World.Time()))
 		}},
+		{"beacon", "Where we are relative to the patrol beacon", func(g *Game, _ map[string]string) []string {
+			return g.beaconLines()
+		}},
 	},
 	Tactical: {
 		{"pk", "Hit chance now, or at range=<km>", func(g *Game, kv map[string]string) []string {

@@ -81,7 +81,10 @@ func (r *Root) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if seed == 0 {
 				seed = rand.Uint64()
 			}
-			r.startGame(game.New(r.setup.role(), seed))
+			g, err := game.NewScenario(r.setup.scenario().Slug, r.setup.role(), seed)
+			if err == nil {
+				r.startGame(g)
+			}
 		case setupBack:
 			r.screen = screenMenu
 		}

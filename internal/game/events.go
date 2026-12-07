@@ -12,34 +12,45 @@ func (g *Game) translateEvents(evs []sim.Event) {
 		switch e.Kind {
 		case sim.EvRailHit:
 			if mine {
+				g.stats.SlugsFired++
+				g.stats.SlugHits++
 				g.logf(Tactical, Info, "TAC: slug impact on %s! (miss distance %.0f m)", c, e.Value)
 			} else if atUs {
-				g.logf(Captain, Warning, "Railgun hit on our hull!")
+				g.stats.HitsTaken++
+				g.logf(Captain, Warning, "Railgun hit on our hull! Hull %.0f%%.", g.Ship.Hull)
 			}
 		case sim.EvRailMiss:
 			if mine {
+				g.stats.SlugsFired++
 				g.logf(Tactical, Info, "TAC: slug missed %s by %.0f m.", c, e.Value)
+			} else if atUs {
+				g.logf(Sensors, Caution, "SENS: incoming slug, near miss.")
 			}
 		case sim.EvMissileLaunch:
 			if mine {
+				g.stats.MissilesFired++
 				g.logf(Tactical, Info, "TAC: missile away, target %s.", c)
 			} else if atUs {
 				g.logf(Sensors, Warning, "SENS: missile launch detected from %s, inbound!", Designation(e.Ship))
 			}
 		case sim.EvMissileHit:
 			if mine {
+				g.stats.MissileHits++
 				g.logf(Tactical, Info, "TAC: missile hit on %s!", c)
 			} else if atUs {
+				g.stats.HitsTaken++
 				g.logf(Captain, Critical, "Missile impact! Damage control to stations.")
 			}
 		case sim.EvMissileKilled:
 			if mine {
+				g.stats.MissilesStopped++
 				g.logf(Tactical, Info, "TAC: point defense splashed an inbound missile.")
 			} else if atUs {
 				g.logf(Tactical, Caution, "TAC: our missile was shot down.")
 			}
 		case sim.EvMissileSeduced:
 			if atUs {
+				g.stats.MissilesStopped++
 				g.logf(EW, Info, "EW: inbound missile chasing a decoy.")
 			} else if mine {
 				g.logf(Tactical, Caution, "TAC: our missile was decoyed.")
@@ -83,6 +94,7 @@ func (g *Game) translateEvents(evs []sim.Event) {
 				g.logf(Sensors, Warning, "SENS: contact %s has broken up!", Designation(e.Ship))
 				// A wreck is no longer a contact: drop it everywhere.
 				delete(g.Ship.Tracks, e.Ship)
+				g.lastContact = -1000
 			}
 			if e.Ship != me && g.Ship.FCTarget == e.Ship && g.Ship.FCTrack != nil {
 				g.Ship.FCTrack, g.Ship.FCLock = nil, false

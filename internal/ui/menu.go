@@ -92,10 +92,19 @@ func (m menuModel) render(width, height int, bridge *Model) string {
 
 // setupModel is the new-game screen: choose a role and an optional seed.
 type setupModel struct {
+	scenIdx int
 	roleIdx int
-	field   int // 0 role, 1 seed, 2 start
+	field   int // 0 scenario, 1 role, 2 seed, 3 start
 	seed    string
 }
+
+const (
+	fieldScenario = iota
+	fieldRole
+	fieldSeed
+	fieldStart
+	numFields
+)
 
 type setupResult int
 
@@ -114,9 +123,11 @@ var roleBlurb = map[game.Role]string{
 	game.EW:          "Who sees whom: jamming, EMCON, decoys and signal analysis.",
 }
 
-func newSetup() setupModel { return setupModel{field: 2} }
+func newSetup() setupModel { return setupModel{field: fieldStart} }
 
 func (s setupModel) role() game.Role { return game.Role(s.roleIdx) }
+
+func (s setupModel) scenario() *game.Scenario { return game.Scenarios()[s.scenIdx] }
 
 func (s setupModel) seedValue() uint64 {
 	v, _ := strconv.ParseUint(s.seed, 10, 64)
@@ -124,33 +135,39 @@ func (s setupModel) seedValue() uint64 {
 }
 
 func (s *setupModel) key(k tea.KeyPressMsg) setupResult {
-	n := int(game.NumRoles)
+	n, ns := int(game.NumRoles), len(game.Scenarios())
 	switch k.String() {
 	case "esc":
 		return setupBack
 	case "up", "shift+tab":
-		s.field = (s.field + 2) % 3
+		s.field = (s.field + numFields - 1) % numFields
 	case "down", "tab":
-		s.field = (s.field + 1) % 3
+		s.field = (s.field + 1) % numFields
 	case "left":
-		if s.field == 0 {
+		switch s.field {
+		case fieldRole:
 			s.roleIdx = (s.roleIdx + n - 1) % n
+		case fieldScenario:
+			s.scenIdx = (s.scenIdx + ns - 1) % ns
 		}
 	case "right":
-		if s.field == 0 {
+		switch s.field {
+		case fieldRole:
 			s.roleIdx = (s.roleIdx + 1) % n
+		case fieldScenario:
+			s.scenIdx = (s.scenIdx + 1) % ns
 		}
 	case "backspace":
-		if s.field == 1 && s.seed != "" {
+		if s.field == fieldSeed && s.seed != "" {
 			s.seed = s.seed[:len(s.seed)-1]
 		}
 	case "enter":
-		if s.field == 2 || s.field == 1 {
+		if s.field == fieldStart || s.field == fieldSeed {
 			return setupStart
 		}
-		s.field = 2
+		s.field = fieldStart
 	default:
-		if s.field == 1 && len(k.Text) == 1 && k.Text[0] >= '0' && k.Text[0] <= '9' && len(s.seed) < 18 {
+		if s.field == fieldSeed && len(k.Text) == 1 && k.Text[0] >= '0' && k.Text[0] <= '9' && len(s.seed) < 18 {
 			s.seed += k.Text
 		}
 	}
@@ -169,31 +186,31 @@ func (s setupModel) render(width, height int) string {
 	if seed == "" {
 		seed = "random"
 	}
-	if s.field == 1 {
+	if s.field == fieldSeed {
 		seed = s.seed + "▏"
 	}
 	start := styleItem.Render("[ Take the bridge ]")
-	if s.field == 2 {
+	if s.field == fieldStart {
 		start = styleSelected.Render("[ Take the bridge ]")
 	}
 	boxW := min(width-4, 96)
-	lines := []string{field(0, "Role", "◀ "+s.role().String()+" ▶")}
-	blurb := base.Width(boxW - 18).Render(roleBlurb[s.role()])
-	for _, l := range strings.Split(blurb, "\n") {
-		lines = append(lines, "            "+l)
+	wrap := func(text string, st func(...string) string) []string {
+		var out []string
+		for _, l := range strings.Split(lipgloss.NewStyle().Width(boxW-18).Render(text), "\n") {
+			out = append(out, "            "+st(l))
+		}
+		return out
 	}
-	lines = append(lines, "")
-	lines = append(lines, []string{
-		field(1, "Seed", seed),
-		"  " + styleDim.Render(fmt.Sprintf("%-10s", "")) + styleDim.Render("Same seed, same encounter. Leave empty for random."),
-		"",
-		"  " + styleDim.Render(fmt.Sprintf("%-10s", "Scenario")) + base.Render("SANDBOX: an unidentified ship on approach"),
-		"",
-		"  " + start,
-	}...)
+	lines := []string{field(fieldScenario, "Scenario", "◀ "+s.scenario().Title+" ▶")}
+	lines = append(lines, wrap(s.scenario().Summary, base.Render)...)
+	lines = append(lines, "", field(fieldRole, "Role", "◀ "+s.role().String()+" ▶"))
+	lines = append(lines, wrap(roleBlurb[s.role()], base.Render)...)
+	lines = append(lines, "", field(fieldSeed, "Seed", seed))
+	lines = append(lines, wrap("Same seed, same encounter. Leave empty for random.", styleDim.Render)...)
+	lines = append(lines, "", "  "+start)
 	box := panel("NEW GAME", strings.Join(lines, "\n"), boxW, len(lines))
 	body := lipgloss.JoinVertical(lipgloss.Center,
 		styleLogo.Render(smallLogo), "", box, "",
-		styleDim.Render("↑↓ field · ←→ role · digits for seed · ⏎ start · Esc back"))
+		styleDim.Render("↑↓ field · ←→ change · digits for seed · ⏎ start · Esc back"))
 	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, body)
 }

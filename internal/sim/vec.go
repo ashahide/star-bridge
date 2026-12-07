@@ -33,6 +33,12 @@ func (a Vec2) Angle() float64       { return math.Atan2(a.Y, a.X) }
 func (a Vec2) Perp() Vec2           { return Vec2{-a.Y, a.X} }
 func (a Vec2) Dist(b Vec2) float64  { return a.Sub(b).Len() }
 
+// Rotate turns a counter-clockwise by theta radians.
+func (a Vec2) Rotate(theta float64) Vec2 {
+	c, s := math.Cos(theta), math.Sin(theta)
+	return Vec2{a.X*c - a.Y*s, a.X*s + a.Y*c}
+}
+
 // Norm returns the unit vector in the direction of a (zero for zero input).
 func (a Vec2) Norm() Vec2 {
 	l := a.Len()

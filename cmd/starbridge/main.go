@@ -22,6 +22,7 @@ func main() {
 	var (
 		roleFlag    = flag.String("role", "captain", "role to play: "+strings.Join(game.RoleNames(), ", "))
 		seed        = flag.Uint64("seed", 0, "scenario seed (0 = random)")
+		scenario    = flag.String("scenario", game.Scenarios()[0].Slug, "scenario: "+scenarioNames())
 		showVersion = flag.Bool("version", false, "print version and exit")
 	)
 	flag.Usage = func() {
@@ -42,19 +43,34 @@ func main() {
 	// --role or --seed jumps straight onto the bridge; otherwise the title
 	// menu comes first.
 	explicit := false
-	flag.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "role" || f.Name == "seed" })
+	flag.Visit(func(f *flag.Flag) {
+		explicit = explicit || f.Name == "role" || f.Name == "seed" || f.Name == "scenario"
+	})
 	model := ui.NewRoot()
 	if explicit {
 		if *seed == 0 {
 			*seed = rand.Uint64()
 		}
-		model = ui.NewRootWithGame(game.New(role, *seed))
+		g, err := game.NewScenario(*scenario, role, *seed)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "starbridge:", err)
+			os.Exit(2)
+		}
+		model = ui.NewRootWithGame(g)
 	}
 
 	if _, err := tea.NewProgram(model).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "starbridge:", err)
 		os.Exit(1)
 	}
+}
+
+func scenarioNames() string {
+	var names []string
+	for _, s := range game.Scenarios() {
+		names = append(names, s.Slug)
+	}
+	return strings.Join(names, ", ")
 }
 
 // resolveVersion prefers the ldflags version, then the module version that

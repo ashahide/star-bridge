@@ -19,6 +19,7 @@ const (
 	MinActiveSig   = 3.0   // m
 	TrackAccel     = 2.0   // m/s², assumed unmodelled target acceleration
 	TrackDropSigma = 150e3 // m, a track this uncertain is dropped
+	FCGate         = 2e3   // m, minimum range gate of the fire-control radar
 )
 
 // PassiveSNR is the signal-to-noise ratio of a passive (IR + EM) detection of a

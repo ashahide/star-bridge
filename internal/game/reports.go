@@ -109,6 +109,18 @@ func (g *Game) helmReport() Report {
 			rep.Advice = fmt.Sprintf("%s passes within %s: recommend a course change or evasive.", Designation(id), fmtDist(d))
 		}
 	}
+	if g.Beacon != nil {
+		d := g.Ship.Pos.Dist(g.BeaconPos())
+		rep.Figures = append(rep.Figures, fmt.Sprintf("Beacon %s (zone %s), closing %s", fmtDist(d), fmtDist(ZoneRadius), fmtSpeed(beaconClosing(g))))
+		switch {
+		case d > ZoneRadius:
+			raise(&rep.Level, Critical)
+			rep.Advice = fmt.Sprintf("Outside the patrol zone for %s: turn for the beacon now!", fmtTicks(g.outsideTicks))
+		case d > 400e3:
+			raise(&rep.Level, Warning)
+			rep.Advice = "Near the edge of the patrol zone: recommend returning toward the beacon."
+		}
+	}
 	if rep.Advice == "" {
 		rep.Advice = "Holding course."
 	}
@@ -122,6 +134,21 @@ func (g *Game) helmReport() Report {
 	}
 	rep.Detail = append(rep.Detail, fmt.Sprintf("Mass %.0f t, max accel %.2f m/s²", s.Mass()/1e3, s.MaxAccel()))
 	return rep
+}
+
+func (g *Game) beaconLines() []string {
+	if g.Beacon == nil {
+		return []string{"There is no patrol beacon on this mission."}
+	}
+	rel := g.BeaconPos().Sub(g.Ship.Pos)
+	out := []string{
+		fmt.Sprintf("Beacon bearing %s, %s; patrol zone edge at %s.", fmtBearing(rel.Angle()), fmtDist(rel.Len()), fmtDist(ZoneRadius)),
+		fmt.Sprintf("Relative speed %s, closing %s.", fmtSpeed(g.Ship.Vel.Sub(g.BeaconVel()).Len()), fmtSpeed(beaconClosing(g))),
+	}
+	if g.outsideTicks > 0 {
+		out = append(out, fmt.Sprintf("OUTSIDE THE ZONE for %s of %d allowed.", fmtTicks(g.outsideTicks), ZoneGraceTicks))
+	}
+	return out
 }
 
 func orbitLines(o sim.Orbit) []string {

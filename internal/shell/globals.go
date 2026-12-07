@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/ashahide/star-bridge/internal/game"
+	"github.com/ashahide/star-bridge/internal/manual"
 )
 
 // maxWait caps a single wait so a typo can't skip the whole mission.
@@ -48,6 +49,13 @@ func registerGlobals(s *Shell) {
 		for _, l := range c.Game.Briefing() {
 			c.Print("%s", l)
 		}
+		return nil
+	}})
+	s.Register(&Command{Name: "manual", Aliases: []string{"man"}, Usage: "manual [chapter]",
+		Summary: "Open the manual (chapters: " + strings.Join(manual.Slugs(), ", ") + ")", Run: cmdManual,
+		Complete: func(*Shell, []string, int) []string { return manual.Slugs() }})
+	s.Register(&Command{Name: "menu", Usage: "menu", Summary: "Open the menu (also Esc)", Run: func(c *Context) error {
+		c.res.Open = "menu"
 		return nil
 	}})
 	s.Register(&Command{Name: "clear", Usage: "clear", Summary: "Clear the output pane", Run: func(c *Context) error { c.res.Clear = true; return nil }})
@@ -154,36 +162,30 @@ func stationWord(w string) (game.Role, bool) {
 	return 0, false
 }
 
+func cmdManual(c *Context) error {
+	if len(c.Args) == 0 {
+		c.res.Open = "manual"
+		return nil
+	}
+	ch, ok := manual.Find(c.Args[0])
+	if !ok {
+		return fmt.Errorf("manual chapters: %s", strings.Join(manual.Slugs(), ", "))
+	}
+	c.res.Open = "manual:" + ch.Slug
+	return nil
+}
+
 // stationHelp lists everything a station can do: orders (with cost), the
 // questions it answers and its console panels.
 func stationHelp(c *Context, st game.Role) {
-	at := strings.ToLower(st.Short())
-	captain := c.Game.Role == game.Captain
-	head := fmt.Sprintf("%s (%s) orders:", st, st.Short())
-	if captain {
-		head = fmt.Sprintf("%s (%s) orders. Relay with @%s <order> (1 tick of yours, then theirs):", st, st.Short(), at)
-	} else if c.Game.Role != st {
-		head += " (not your station)"
-	}
-	c.Print("%s", head)
-	listOrders(c, st)
-	c.Print("Questions%s:", map[bool]string{true: fmt.Sprintf(" (ask %s <topic> [key=value], 1 tick)", at), false: " the captain can ask"}[captain])
-	for _, t := range game.TopicsFor(st) {
-		c.Print("  %-20s %s", t.Name, t.Summary)
-	}
-	c.Print("Console panels%s:", map[bool]string{true: " (only the station sees these; you get reports)", false: " (show <panel>)"}[captain])
-	for _, p := range game.PanelsFor(st) {
-		c.Print("  %-20s %s", p.Name, p.Summary)
+	for _, l := range game.StationSheet(st, c.Game.Role) {
+		c.Print("%s", l)
 	}
 }
 
 func listOrders(c *Context, st game.Role) {
-	for _, d := range game.OrdersFor(st) {
-		cost := fmt.Sprintf("%dt", d.Base)
-		if d.Physical != nil {
-			cost = "varies"
-		}
-		printEntry(c, d.Usage(), cost, d.Summary)
+	for _, l := range game.OrderLines(st) {
+		c.Print("%s", l)
 	}
 }
 
@@ -455,22 +457,9 @@ func completeOrder(s *Shell, words []string, i int) []string {
 	}
 }
 
-// printEntry prints "usage  cost  summary", moving the summary to its own
-// indented line when the usage is too long to keep the columns aligned.
+// printEntry prints a reference line (see game.Entry).
 func printEntry(c *Context, usage, cost, summary string) {
-	const w = 34
-	if cost != "" {
-		usage = fmt.Sprintf("%-*s %s", w-7, usage, cost)
-		if len(usage) > w {
-			c.Print("  %s", usage)
-			c.Print("  %-*s %s", w, "", summary)
-			return
-		}
+	for _, l := range game.Entry(usage, cost, summary) {
+		c.Print("%s", l)
 	}
-	if len([]rune(usage)) > w {
-		c.Print("  %s", usage)
-		c.Print("  %-*s %s", w, "", summary)
-		return
-	}
-	c.Print("  %-*s %s", w, usage, summary)
 }

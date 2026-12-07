@@ -39,11 +39,19 @@ func main() {
 		fmt.Fprintln(os.Stderr, "starbridge:", err)
 		os.Exit(2)
 	}
-	if *seed == 0 {
-		*seed = rand.Uint64()
+	// --role or --seed jumps straight onto the bridge; otherwise the title
+	// menu comes first.
+	explicit := false
+	flag.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "role" || f.Name == "seed" })
+	model := ui.NewRoot()
+	if explicit {
+		if *seed == 0 {
+			*seed = rand.Uint64()
+		}
+		model = ui.NewRootWithGame(game.New(role, *seed))
 	}
 
-	if _, err := tea.NewProgram(ui.New(game.New(role, *seed))).Run(); err != nil {
+	if _, err := tea.NewProgram(model).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "starbridge:", err)
 		os.Exit(1)
 	}

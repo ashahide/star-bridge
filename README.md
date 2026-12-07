@@ -21,8 +21,8 @@ Prebuilt binaries for Linux, macOS and Windows will be attached to [releases](ht
 ## Play
 
 ```sh
-starbridge                 # play as captain
-starbridge --role eng      # play as engineering (capt, helm, tac, eng, sens, ew)
+starbridge                 # title menu: pick a role, read the manual
+starbridge --role eng      # skip the menu, play as engineering (capt, helm, tac, eng, sens, ew)
 starbridge --seed 4417     # replay a specific scenario seed
 starbridge --version
 ```
@@ -62,6 +62,7 @@ make run        # build and play
 cmd/starbridge/   entry point and flags
 internal/sim/     physics: vectors, per-tick update rules, Kalman tracks, ship models
 internal/game/    decision layer: roles, clock, orders, reports, doctrine
+internal/manual/  in-game manual chapters
 internal/shell/   command language: parser, registry, role authority
 internal/ui/      Bubble Tea terminal interface
 docs/DESIGN.md    design document: mechanics, models, roadmap, decisions

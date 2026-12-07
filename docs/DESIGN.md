@@ -364,6 +364,8 @@ line      := command { ";" command }           # queue several commands in order
 | `status` | free | Your role's summary (for captain: the report board as of last reports) |
 | `show <panel>` | free | Print a panel from **your role's** knowledge into the output (e.g. `show plot`, `show power`) |
 | `pin <panel>` / `unpin <panel>` | free | Keep a panel on the dashboard |
+| `manual [chapter]` | free | Full-screen ship's manual: how to play, every station (generated from the order catalogue), the physics |
+| `menu` (or Esc) | free | Pause menu: resume, new game, manual, quit |
 | `log [station] [--level=warn] [-n N]` | free | Filter the event log |
 | `history` | free | Command history (also ↑/↓ at the prompt) |
 | `queue` / `cancel [all]` | free | Inspect or clear your order queue / current order |

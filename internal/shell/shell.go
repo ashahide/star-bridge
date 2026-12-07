@@ -38,6 +38,8 @@ type Result struct {
 	Lines []Line
 	Clear bool
 	Quit  bool
+	// Open asks the UI to switch screens: "menu", or "manual" / "manual:<slug>".
+	Open string
 }
 
 // Context is what a command runs with.

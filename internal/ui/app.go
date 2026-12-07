@@ -1,6 +1,7 @@
-// Package ui is the Bubble Tea front end: header, role dashboard, output
-// scrollback and the command prompt (design §7.2). It renders only what the
-// game layer exposes for the player's role.
+// Package ui is the Bubble Tea front end. Root switches between the menu,
+// the bridge (Model) and the manual. The bridge shows a header, the role's
+// dashboard, the bridge log and the command bar (design §7.2), and renders
+// only what the game layer exposes for the player's role.
 package ui
 
 import (
@@ -16,12 +17,13 @@ import (
 
 const (
 	dashboardLines = 6    // inner height of the dashboard panel
+	commandLines   = 2    // inner height of the command bar (prompt + hint)
 	maxOutput      = 2000 // scrollback limit
-	minWidth       = 60
-	minHeight      = 16
+	minWidth       = 70
+	minHeight      = 20
 )
 
-// Model is the top-level Bubble Tea model.
+// Model is the bridge screen: one game in progress.
 type Model struct {
 	game   *game.Game
 	shell  *shell.Shell
@@ -31,15 +33,20 @@ type Model struct {
 	hint   string // completion candidates etc.
 	width  int
 	height int
+
+	// request is set when the player asks for another screen ("menu",
+	// "manual", "manual:<slug>"); Root consumes it.
+	request string
 }
 
-// New creates the UI for a game.
+// New creates the bridge screen for a game.
 func New(g *game.Game) *Model {
 	m := &Model{game: g, shell: shell.New(g), width: 100, height: 32}
 	for _, l := range g.Briefing() {
 		m.println(shell.Info, l)
 	}
-	m.println(shell.Info, "Type 'help' for commands. Time only moves when you 'wait' or 'next'.")
+	m.println(shell.Info, "Type 'help' for commands, 'manual' for the manual, Esc for the menu.")
+	m.println(shell.Info, "Time only moves when you 'wait' or 'next'.")
 	for _, e := range g.DrainLog() {
 		m.output = append(m.output, shell.Line{Kind: shell.Event, Level: e.Level, Text: fmt.Sprintf("T+%03d %s", e.Tick, e.Text)})
 	}
@@ -58,13 +65,13 @@ func (m *Model) trim() {
 }
 
 func (m *Model) prompt() string {
-	return fmt.Sprintf("%s T+%03d> ", m.game.Role.Short(), m.game.Tick)
+	return fmt.Sprintf("%s T+%03d ⟫ ", m.game.Role.Short(), m.game.Tick)
 }
 
 // Init implements tea.Model.
 func (m *Model) Init() tea.Cmd { return nil }
 
-// Update implements tea.Model.
+// Update implements tea.Model (used directly in tests; Root wraps it).
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -78,8 +85,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *Model) handleKey(k tea.KeyPressMsg) tea.Cmd {
 	hist := m.shell.History
 	switch k.String() {
-	case "ctrl+c", "ctrl+d":
+	case "ctrl+c":
 		return tea.Quit
+	case "esc":
+		m.request = "menu"
+		return nil
 	case "enter":
 		return m.submit()
 	case "tab":
@@ -138,46 +148,57 @@ func (m *Model) submit() tea.Cmd {
 	m.trim()
 	m.input.Reset(len(m.shell.History))
 	m.scroll, m.hint = 0, ""
+	m.request = res.Open
 	if res.Quit {
 		return tea.Quit
 	}
 	return nil
 }
 
-// Layout: header(1) + dashboard(inner+2) + output(inner+2) + prompt(1) + hint(1).
+// Layout: header(1) + dashboard(inner+2) + log(inner+2) + command bar(inner+2).
 func (m *Model) outputHeight() int {
-	return max(1, m.height-1-(dashboardLines+2)-2-2)
+	return max(1, m.height-1-(dashboardLines+2)-2-(commandLines+2))
 }
 
 // View implements tea.Model.
-func (m *Model) View() tea.View {
-	var v tea.View
-	v.AltScreen = true
-	v.WindowTitle = "Star Bridge"
+func (m *Model) View() tea.View { return screenView(m.render()) }
+
+func (m *Model) render() string {
 	if m.width < minWidth || m.height < minHeight {
-		v.SetContent(fmt.Sprintf("Terminal too small (%dx%d). Star Bridge needs at least %dx%d.",
-			m.width, m.height, minWidth, minHeight))
-		return v
+		return fmt.Sprintf("Console too small (%dx%d). Star Bridge needs at least %dx%d.",
+			m.width, m.height, minWidth, minHeight)
 	}
-	v.SetContent(lipgloss.JoinVertical(lipgloss.Left,
+	return lipgloss.JoinVertical(lipgloss.Left,
 		m.viewHeader(),
 		m.viewDashboard(),
 		m.viewOutput(),
-		m.viewPrompt(),
-		m.viewHint(),
-	))
+		m.viewCommand(),
+	)
+}
+
+// screenView wraps content in the console's full-screen presentation.
+func screenView(content string) tea.View {
+	v := tea.NewView(content)
+	v.AltScreen = true
+	v.WindowTitle = "Star Bridge"
+	v.BackgroundColor = colBg
 	return v
 }
 
 func (m *Model) viewHeader() string {
 	g := m.game
-	text := fmt.Sprintf(" STAR BRIDGE ◆ %s ◆ %s ◆ T+%03d/%03d ◆ ALERT %s ◆ WEAPONS %s ◆ %s ",
-		g.ShipName, g.Scenario, g.Tick, g.TickLimit, g.Alert, map[bool]string{true: "FREE", false: "HOLD"}[g.WeaponsFree],
-		strings.ToUpper(g.Role.String()))
+	logo := styleBadge.Render("◢ STAR BRIDGE ◣")
 	if g.Over() {
-		text = fmt.Sprintf(" STAR BRIDGE ◆ MISSION OVER ◆ %s ", g.OutcomeText)
+		return styleHeader.Width(m.width).MaxWidth(m.width).Render(
+			logo + styleHeader.Render(fmt.Sprintf("  MISSION OVER · %s  (Esc: menu)", g.OutcomeText)))
 	}
-	return styleHeader.Width(m.width).MaxWidth(m.width).Render(text)
+	alert := alertStyle(g.Alert.String()).Render("ALERT " + g.Alert.String())
+	weapons := styleBadge.Background(colDim).Render("WEAPONS HOLD")
+	if g.WeaponsFree {
+		weapons = styleBadge.Background(colCritical).Render("WEAPONS FREE")
+	}
+	mid := styleHeader.Render(fmt.Sprintf("  %s · %s · T+%03d/%03d  ", g.ShipName, g.Scenario, g.Tick, g.TickLimit))
+	return styleHeader.Width(m.width).MaxWidth(m.width).Render(logo + mid + alert + styleHeader.Render(" ") + weapons)
 }
 
 func panel(title, body string, width, innerHeight int) string {
@@ -197,8 +218,8 @@ func panel(title, body string, width, innerHeight int) string {
 	if title != "" {
 		first, rest, _ := strings.Cut(box, "\n")
 		t := styleTitle.Render(" " + title + " ")
-		if lipgloss.Width(first) > lipgloss.Width(t)+3 {
-			first = styleDim.Render("╭─") + t + styleDim.Render(strings.Repeat("─", max(0, width-lipgloss.Width(t)-3))+"╮")
+		if lipgloss.Width(first) > lipgloss.Width(t)+4 {
+			first = styleFrame.Render("╭─◆") + t + styleFrame.Render(strings.Repeat("─", max(0, width-lipgloss.Width(t)-4))+"╮")
 		}
 		box = first + "\n" + rest
 	}
@@ -207,7 +228,7 @@ func panel(title, body string, width, innerHeight int) string {
 
 func (m *Model) viewDashboard() string {
 	g := m.game
-	title := "REPORTS"
+	title := "STATION REPORTS"
 	if g.Role != game.Captain {
 		title = strings.ToUpper(g.Role.String()) + " CONSOLE"
 	}
@@ -218,15 +239,7 @@ func (m *Model) viewDashboard() string {
 	if len(lines) > dashboardLines {
 		lines = lines[:dashboardLines]
 	}
-	st := g.Status(g.Role)
-	busy := "idle"
-	if st.Current != nil {
-		busy = fmt.Sprintf("busy: %s (%dt)", st.Current, st.Current.Remaining(g.Tick))
-		if n := len(st.Queue); n > 0 {
-			busy += fmt.Sprintf(" +%d queued", n)
-		}
-	}
-	return panel(title+" · "+strings.ToUpper(g.Role.Short())+" "+busy, strings.Join(lines, "\n"), m.width, dashboardLines)
+	return panel(title, strings.Join(lines, "\n"), m.width, dashboardLines)
 }
 
 func (m *Model) viewOutput() string {
@@ -241,9 +254,9 @@ func (m *Model) viewOutput() string {
 		}
 		b.WriteString(styleFor(l).Render(l.Text))
 	}
-	title := "OUTPUT"
+	title := "BRIDGE LOG"
 	if m.scroll > 0 {
-		title = fmt.Sprintf("OUTPUT · scrolled %d", m.scroll)
+		title = fmt.Sprintf("BRIDGE LOG · scrolled back %d", m.scroll)
 	}
 	return panel(title, b.String(), m.width, h)
 }
@@ -266,31 +279,38 @@ func styleFor(l shell.Line) lipgloss.Style {
 		return styleEcho
 	case shell.Error:
 		return styleError
-	case shell.Event:
-		return styleEvent
 	default:
 		return styleInfo
 	}
 }
 
-func (m *Model) viewPrompt() string {
+// viewCommand is the command bar: a framed console input with the hint
+// line beneath it.
+func (m *Model) viewCommand() string {
 	buf := []rune(m.input.String())
 	c := m.input.cursor
 	before, at, after := string(buf[:c]), " ", ""
 	if c < len(buf) {
 		at, after = string(buf[c]), string(buf[c+1:])
 	}
-	line := stylePrompt.Render(m.prompt()) + before + styleCursor.Render(at) + after
-	return lipgloss.NewStyle().MaxWidth(m.width).Render(line)
-}
+	line := stylePrompt.Render(m.prompt()) + base.Render(before) + styleCursor.Render(at) + base.Render(after)
 
-func (m *Model) viewHint() string {
 	hint := m.hint
 	if hint == "" {
 		hint = m.shell.Hint(m.input.String())
 	}
 	if hint == "" {
-		hint = "⏎ run · tab complete · ↑↓ history · pgup/pgdn scroll · 'help' for commands · ctrl+c quit"
+		hint = "⏎ execute · Tab complete · ↑↓ history · PgUp/PgDn log · help · manual · Esc menu"
 	}
-	return styleDim.MaxWidth(m.width).Render(hint)
+
+	st := m.game.Status(m.game.Role)
+	state := "standing by"
+	if st.Current != nil {
+		state = fmt.Sprintf("busy: %s (%dt)", st.Current, st.Current.Remaining(m.game.Tick))
+		if n := len(st.Queue); n > 0 {
+			state += fmt.Sprintf(" +%d queued", n)
+		}
+	}
+	title := fmt.Sprintf("COMMAND · %s · %s", strings.ToUpper(m.game.Role.String()), state)
+	return panel(title, line+"\n"+styleDim.Render(hint), m.width, commandLines)
 }

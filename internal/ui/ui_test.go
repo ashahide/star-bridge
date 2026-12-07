@@ -69,7 +69,7 @@ func TestViewFitsTerminal(t *testing.T) {
 			t.Errorf("line %d is %d wide", i, w)
 		}
 	}
-	if !strings.Contains(content, "CAPT T+002>") {
+	if !strings.Contains(content, "CAPT T+002 ⟫") {
 		t.Error("prompt should show role and clock")
 	}
 }
@@ -79,5 +79,90 @@ func TestTooSmall(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
 	if !strings.Contains(m.View().Content, "too small") {
 		t.Error("expected a too-small message")
+	}
+}
+
+func press(r *Root, keys ...string) {
+	for _, k := range keys {
+		switch k {
+		case "enter":
+			r.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		case "esc":
+			r.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+		case "down":
+			r.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+		case "right":
+			r.Update(tea.KeyPressMsg{Code: tea.KeyRight})
+		default:
+			for _, c := range k {
+				r.Update(tea.KeyPressMsg{Code: c, Text: string(c)})
+			}
+		}
+	}
+}
+
+func TestMenuFlow(t *testing.T) {
+	r := NewRoot()
+	r.Update(tea.WindowSizeMsg{Width: 100, Height: 32})
+	if !strings.Contains(r.View().Content, "New game") {
+		t.Fatal("boot should show the menu")
+	}
+	// New game → setup: pick Helm, seed 42, start.
+	press(r, "enter")
+	r.Update(tea.KeyPressMsg{Code: tea.KeyUp})
+	r.Update(tea.KeyPressMsg{Code: tea.KeyUp}) // role field
+	press(r, "right", "down", "42", "enter")
+	if r.screen != screenBridge || r.bridge.game.Role != game.Helm || r.bridge.game.Seed != 42 {
+		t.Fatalf("setup should start a Helm game with seed 42 (screen %d)", r.screen)
+	}
+	// Esc → pause menu with Resume; Esc again resumes.
+	press(r, "esc")
+	if r.screen != screenMenu || !strings.Contains(r.View().Content, "Resume") {
+		t.Fatal("Esc should open the pause menu")
+	}
+	press(r, "esc")
+	if r.screen != screenBridge {
+		t.Fatal("Esc in the pause menu should resume")
+	}
+	// 'manual heat' opens the reader on that chapter; Esc returns.
+	for _, c := range "manual heat" {
+		r.Update(tea.KeyPressMsg{Code: c, Text: string(c)})
+	}
+	press(r, "enter")
+	if r.screen != screenManual || !strings.Contains(r.View().Content, "HEAT") {
+		t.Fatalf("manual heat should open the heat chapter:\n%s", r.View().Content)
+	}
+	press(r, "esc")
+	if r.screen != screenBridge {
+		t.Fatal("closing the manual should return to the bridge")
+	}
+	// 'menu' command, then Quit.
+	for _, c := range "menu" {
+		r.Update(tea.KeyPressMsg{Code: c, Text: string(c)})
+	}
+	press(r, "enter")
+	if r.screen != screenMenu {
+		t.Fatal("'menu' should open the menu")
+	}
+	if _, cmd := r.Update(tea.KeyPressMsg{Code: 'q', Text: "q"}); cmd == nil {
+		t.Fatal("q in the menu should quit")
+	}
+}
+
+func TestManualChapters(t *testing.T) {
+	r := NewRoot()
+	r.Update(tea.WindowSizeMsg{Width: 100, Height: 32})
+	r.openManual("", screenMenu)
+	for i := 0; i < 20; i++ { // walk every chapter, scrolling, checking fit
+		press(r, "enter")
+		for j := 0; j < 5; j++ {
+			r.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
+		}
+		for li, l := range strings.Split(r.View().Content, "\n") {
+			if lipgloss.Width(l) > 100 {
+				t.Errorf("chapter %d line %d too wide", r.man.ch, li)
+			}
+		}
+		press(r, "t", "down")
 	}
 }

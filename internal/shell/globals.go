@@ -2,6 +2,7 @@ package shell
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -12,73 +13,78 @@ import (
 const maxWait = 30
 
 func registerGlobals(s *Shell) {
-	s.Register(&Command{
-		Name:    "help",
-		Aliases: []string{"?"},
-		Usage:   "help [command]",
-		Summary: "List commands available at your station, or describe one",
-		Run:     cmdHelp,
-	})
-	s.Register(&Command{
-		Name:    "whoami",
-		Usage:   "whoami",
-		Summary: "Show your role and ship",
-		Run: func(c *Context) error {
-			g := c.Game
-			c.Print("%s aboard %s. Mission %s, T+%03d of %03d.", g.Role, g.ShipName, g.Scenario, g.Tick, g.TickLimit)
-			return nil
-		},
-	})
-	s.Register(&Command{
-		Name:    "wait",
-		Aliases: []string{"w"},
-		Usage:   fmt.Sprintf("wait [ticks 1-%d]", maxWait),
-		Summary: "Advance the mission clock (default 1 tick = 10 s)",
-		Run:     cmdWait,
-	})
-	s.Register(&Command{
-		Name:    "history",
-		Usage:   "history",
-		Summary: "Show commands you have entered",
-		Run: func(c *Context) error {
-			h := c.Shell.History
-			start := max(0, len(h)-20)
-			for i := start; i < len(h); i++ {
-				c.Print("%4d  %s", i+1, h[i])
+	s.Register(&Command{Name: "help", Aliases: []string{"?"}, Usage: "help [command]",
+		Summary: "Commands available at your station, or help on one", Run: cmdHelp,
+		Complete: func(s *Shell, _ []string, i int) []string {
+			if i == 0 {
+				return s.candidates(nil)
 			}
 			return nil
-		},
-	})
-	s.Register(&Command{
-		Name:    "clear",
-		Usage:   "clear",
-		Summary: "Clear the output pane",
-		Run:     func(c *Context) error { c.res.Clear = true; return nil },
-	})
-	s.Register(&Command{
-		Name:    "quit",
-		Aliases: []string{"exit"},
-		Usage:   "quit",
-		Summary: "Leave the game",
-		Run:     func(c *Context) error { c.res.Quit = true; return nil },
-	})
+		}})
+	s.Register(&Command{Name: "whoami", Usage: "whoami", Summary: "Your role, ship and order state", Run: cmdWhoami})
+	s.Register(&Command{Name: "status", Usage: "status", Summary: "Your station's summary (captain: the report board)", Run: cmdStatus})
+	s.Register(&Command{Name: "show", Usage: "show <panel>", Summary: "Show one of your station's panels", Run: cmdShow,
+		Complete: func(s *Shell, _ []string, i int) []string {
+			if i > 0 {
+				return nil
+			}
+			var out []string
+			for _, p := range game.PanelsFor(s.Game.Role) {
+				out = append(out, p.Name)
+			}
+			return out
+		}})
+	s.Register(&Command{Name: "log", Usage: "log [station] [-n N] [--level=caution|warning|critical]", Summary: "Filter the ship's log", Run: cmdLog})
+	s.Register(&Command{Name: "history", Usage: "history", Summary: "Commands you have entered", Run: cmdHistory})
+	s.Register(&Command{Name: "queue", Usage: "queue", Summary: "Your current order and queue (captain: every station)", Run: cmdQueue})
+	s.Register(&Command{Name: "cancel", Usage: "cancel [all]", Summary: "Cancel your current order (all: and the queue)", Run: cmdCancel})
+	s.Register(&Command{Name: "wait", Aliases: []string{"w"}, Usage: fmt.Sprintf("wait [ticks 1-%d]", maxWait),
+		Summary: "Advance the clock (1 tick = 10 s)", Run: cmdWait})
+	s.Register(&Command{Name: "next", Aliases: []string{"n"}, Usage: "next [--max=N]",
+		Summary: "Advance until a station is free, a warning, or N ticks (default 10)", Run: cmdNext})
+	s.Register(&Command{Name: "alias", Usage: "alias [name = commands]", Summary: "Define or list command macros", Run: cmdAlias})
+	s.Register(&Command{Name: "unalias", Usage: "unalias <name>", Summary: "Remove a macro", Run: cmdUnalias})
+	s.Register(&Command{Name: "brief", Usage: "brief", Summary: "Re-read the mission briefing", Run: func(c *Context) error {
+		for _, l := range c.Game.Briefing() {
+			c.Print("%s", l)
+		}
+		return nil
+	}})
+	s.Register(&Command{Name: "clear", Usage: "clear", Summary: "Clear the output pane", Run: func(c *Context) error { c.res.Clear = true; return nil }})
+	s.Register(&Command{Name: "quit", Aliases: []string{"exit"}, Usage: "quit", Summary: "Leave the game", Run: func(c *Context) error { c.res.Quit = true; return nil }})
+
+	s.Register(&Command{Name: "order", Usage: "order <station> <command> [args] (or @station ...)",
+		Summary: "Relay an order to a station: 1 tick of your time, then theirs", Roles: []game.Role{game.Captain},
+		Run: cmdOrder, Complete: completeOrder})
 }
 
 func cmdHelp(c *Context) error {
+	r := c.Game.Role
 	if len(c.Args) > 0 {
 		cmd, err := c.Shell.Lookup(c.Args[0])
 		if err != nil {
 			return err
 		}
-		c.Print("%s: %s", cmd.Usage, cmd.Summary)
+		c.Print("%s", cmd.Usage)
+		c.Print("  %s", cmd.Summary)
 		if len(cmd.Aliases) > 0 {
 			c.Print("  aliases: %s", strings.Join(cmd.Aliases, ", "))
 		}
-		if !cmd.Global() {
-			c.Print("  station: %s", cmd.Owner)
+		if d := cmd.Order; d != nil {
+			if d.Physical != nil {
+				c.Print("  takes: depends on the maneuver")
+			} else {
+				c.Print("  takes: %d tick(s) at alert YELLOW", d.Base)
+			}
 		}
-		if cmd.Help != "" {
-			c.Print("%s", cmd.Help)
+		if cmd.Name == "ask" {
+			for st := game.Helm; st < game.NumRoles; st++ {
+				var names []string
+				for _, t := range game.TopicsFor(st) {
+					names = append(names, t.Name)
+				}
+				c.Print("  %-5s %s", strings.ToLower(st.Short()), strings.Join(names, ", "))
+			}
 		}
 		return nil
 	}
@@ -87,21 +93,142 @@ func cmdHelp(c *Context) error {
 		switch {
 		case cmd.Global():
 			global = append(global, cmd)
-		case cmd.Allows(c.Game.Role):
+		case cmd.Allows(r):
 			station = append(station, cmd)
 		}
 	}
-	c.Print("Global commands:")
+	c.Print("Global commands (free unless noted):")
 	for _, cmd := range global {
-		c.Print("  %-22s %s", cmd.Usage, cmd.Summary)
+		c.Print("  %-34s %s", cmd.Usage, cmd.Summary)
 	}
-	if len(station) > 0 {
-		c.Print("%s commands:", c.Game.Role)
-		for _, cmd := range station {
-			c.Print("  %-22s %s", cmd.Usage, cmd.Summary)
+	c.Print("%s commands (each takes time):", r)
+	for _, cmd := range station {
+		c.Print("  %-34s %s", cmd.Usage, cmd.Summary)
+	}
+	if r == game.Captain {
+		c.Print("Station commands are relayed: @eng reactor 60, @helm heading 090. 'help reactor' works too.")
+	}
+	c.Print("Append ? to preview cost without acting (fire 2 ?). Separate commands with ';'. Tab completes.")
+	return nil
+}
+
+func cmdWhoami(c *Context) error {
+	g := c.Game
+	c.Print("%s aboard %s. Mission %s, T+%03d of %03d. Alert %s, weapons %s.", g.Role, g.ShipName, g.Scenario,
+		g.Tick, g.TickLimit, g.Alert, map[bool]string{true: "FREE", false: "HOLD"}[g.WeaponsFree])
+	return cmdQueueFor(c, g.Role)
+}
+
+func cmdStatus(c *Context) error {
+	for _, l := range c.Game.Dashboard(c.Game.Role) {
+		c.Print("%s", l)
+	}
+	return nil
+}
+
+func cmdShow(c *Context) error {
+	if len(c.Args) != 1 {
+		var names []string
+		for _, p := range game.PanelsFor(c.Game.Role) {
+			names = append(names, p.Name)
+		}
+		return fmt.Errorf("usage: show <%s>", strings.Join(names, "|"))
+	}
+	p, err := game.FindPanel(c.Game.Role, strings.ToLower(c.Args[0]))
+	if err != nil {
+		return err
+	}
+	c.Print("── %s ──", strings.ToUpper(p.Name))
+	for _, l := range p.Render(c.Game) {
+		c.Print("%s", l)
+	}
+	return nil
+}
+
+func cmdLog(c *Context) error {
+	n, minLevel, src := 15, game.Info, game.Role(-1)
+	for i := 0; i < len(c.Args); i++ {
+		a := strings.ToLower(c.Args[i])
+		switch {
+		case a == "-n" && i+1 < len(c.Args):
+			v, err := strconv.Atoi(c.Args[i+1])
+			if err != nil || v < 1 {
+				return fmt.Errorf("log: -n needs a positive number")
+			}
+			n, i = v, i+1
+		case strings.HasPrefix(a, "--level="):
+			lv := map[string]game.Level{"info": game.Info, "caution": game.Caution, "warning": game.Warning, "warn": game.Warning, "critical": game.Critical}
+			l, ok := lv[strings.TrimPrefix(a, "--level=")]
+			if !ok {
+				return fmt.Errorf("log: level must be info, caution, warning or critical")
+			}
+			minLevel = l
+		default:
+			r, err := game.ParseRole(a)
+			if err != nil {
+				return fmt.Errorf("log: %v", err)
+			}
+			src = r
 		}
 	}
-	c.Print("Separate commands with ';'. Verbs can be abbreviated (w = wait). Tab completes.")
+	var out []game.LogEntry
+	for _, e := range c.Game.Log() {
+		if e.Level >= minLevel && (src < 0 || e.Source == src) {
+			out = append(out, e)
+		}
+	}
+	if len(out) > n {
+		out = out[len(out)-n:]
+	}
+	if len(out) == 0 {
+		c.Print("(no matching log entries)")
+	}
+	for _, e := range out {
+		c.res.Lines = append(c.res.Lines, Line{Kind: Event, Level: e.Level, Text: fmt.Sprintf("T+%03d %s", e.Tick, e.Text)})
+	}
+	return nil
+}
+
+func cmdHistory(c *Context) error {
+	h := c.Shell.History
+	for i := max(0, len(h)-20); i < len(h); i++ {
+		c.Print("%4d  %s", i+1, h[i])
+	}
+	return nil
+}
+
+func cmdQueue(c *Context) error {
+	if c.Game.Role == game.Captain {
+		for r := game.Role(0); r < game.NumRoles; r++ {
+			if err := cmdQueueFor(c, r); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return cmdQueueFor(c, c.Game.Role)
+}
+
+func cmdQueueFor(c *Context, r game.Role) error {
+	st := c.Game.Status(r)
+	if st.Current == nil {
+		c.Print("%-5s idle", r.Short())
+		return nil
+	}
+	line := fmt.Sprintf("%-5s %s, %d tick(s) left", r.Short(), st.Current, st.Current.Remaining(c.Game.Tick))
+	for i, o := range st.Queue {
+		line += fmt.Sprintf("; %d. %s", i+1, o)
+	}
+	c.Print("%s", line)
+	return nil
+}
+
+func cmdCancel(c *Context) error {
+	all := len(c.Args) > 0 && strings.ToLower(c.Args[0]) == "all"
+	if len(c.Args) > 0 && !all {
+		return fmt.Errorf("usage: cancel [all]")
+	}
+	c.Print("%s", c.Game.Cancel(c.Game.Role, all))
 	return nil
 }
 
@@ -114,14 +241,134 @@ func cmdWait(c *Context) error {
 		}
 		n = v
 	}
-	g := c.Game
-	if g.Over() {
+	if c.Game.Over() {
 		return fmt.Errorf("the mission is over")
 	}
-	done := g.Advance(n)
-	c.Event("T+%03d  %d tick(s) elapse (%d s).", g.Tick, done, done*game.TickSeconds)
-	if g.Over() {
-		c.Event("T+%03d  Mission clock expired.", g.Tick)
-	}
+	done := c.Game.Advance(n)
+	c.Print("── %d tick(s) pass (%d s). T+%03d ──", done, done*game.TickSeconds, c.Game.Tick)
 	return nil
+}
+
+func cmdNext(c *Context) error {
+	limit := 10
+	for _, a := range c.Args {
+		v, ok := strings.CutPrefix(a, "--max=")
+		n, err := strconv.Atoi(v)
+		if !ok || err != nil || n < 1 || n > maxWait {
+			return fmt.Errorf("usage: next [--max=1-%d]", maxWait)
+		}
+		limit = n
+	}
+	if c.Game.Over() {
+		return fmt.Errorf("the mission is over")
+	}
+	done, why := c.Game.AdvanceUntilEvent(limit)
+	c.Print("── %d tick(s) pass: %s. T+%03d ──", done, why, c.Game.Tick)
+	return nil
+}
+
+func cmdAlias(c *Context) error {
+	if len(c.Args) == 0 {
+		if len(c.Shell.Aliases) == 0 {
+			c.Print("No aliases. Example: alias quiet = @eng radiators stow; @ew emcon on")
+		}
+		names := make([]string, 0, len(c.Shell.Aliases))
+		for n := range c.Shell.Aliases {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			c.Print("%s = %s", n, c.Shell.Aliases[n])
+		}
+		return nil
+	}
+	line := strings.Join(c.Args, " ")
+	name, body, ok := strings.Cut(line, "=")
+	name, body = strings.ToLower(strings.TrimSpace(name)), strings.TrimSpace(body)
+	if !ok || name == "" || body == "" || strings.ContainsAny(name, " @;") {
+		return fmt.Errorf("usage: alias name = commands")
+	}
+	for _, cmd := range c.Shell.cmds {
+		for _, n := range cmd.names() {
+			if n == name {
+				return fmt.Errorf("%q is already a command", name)
+			}
+		}
+	}
+	c.Shell.Aliases[name] = body
+	c.Print("alias %s = %s", name, body)
+	return nil
+}
+
+func cmdUnalias(c *Context) error {
+	if len(c.Args) != 1 {
+		return fmt.Errorf("usage: unalias <name>")
+	}
+	if _, ok := c.Shell.Aliases[c.Args[0]]; !ok {
+		return fmt.Errorf("no alias %q", c.Args[0])
+	}
+	delete(c.Shell.Aliases, c.Args[0])
+	return nil
+}
+
+// cmdOrder relays a station command (captain only, design §4.1).
+func cmdOrder(c *Context) error {
+	if len(c.Args) < 2 {
+		return fmt.Errorf("usage: order <station> <command> [args], or @station command")
+	}
+	r, err := game.ParseStation(c.Args[0])
+	if err != nil {
+		return err
+	}
+	cmd, err := c.Shell.lookupFor(c.Args[1], r)
+	if err != nil {
+		return fmt.Errorf("%s: %v", r.Short(), err)
+	}
+	if cmd.Order == nil {
+		return fmt.Errorf("%s: '%s' is not an order", r.Short(), cmd.Name)
+	}
+	args, preview := splitPreview(c.Args[2:])
+	v, err := game.ParseArgs(cmd.Order.Args, args)
+	if err != nil {
+		return fmt.Errorf("%s: %v (usage: %s)", cmd.Name, err, cmd.Usage)
+	}
+	if preview {
+		for _, l := range c.Game.Preview(cmd.Order, v, true) {
+			c.Print("%s", l)
+		}
+		return nil
+	}
+	ack, err := c.Game.Relay(cmd.Order, v)
+	if err != nil {
+		return err
+	}
+	c.Print("%s", ack)
+	return nil
+}
+
+func completeOrder(s *Shell, words []string, i int) []string {
+	switch i {
+	case 0:
+		return []string{"helm", "tac", "eng", "sens", "ew"}
+	case 1:
+		r, err := game.ParseStation(words[0])
+		if err != nil {
+			return nil
+		}
+		var out []string
+		for _, d := range game.OrdersFor(r) {
+			out = append(out, d.Verb)
+		}
+		return out
+	default:
+		r, err := game.ParseStation(words[0])
+		if err != nil {
+			return nil
+		}
+		cmd, err := s.lookupFor(words[1], r)
+		if err != nil || cmd.Complete == nil {
+			return nil
+		}
+		return cmd.Complete(s, words[2:], i-2)
+	}
 }

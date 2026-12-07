@@ -1,9 +1,10 @@
 // Package shell implements the bridge command language: parsing, a command
-// registry, role-based authority checks, completion and history.
+// registry, role-based authority checks, routing, previews, completion and
+// aliases (design §7).
 //
-// The shell never touches the simulation directly. Commands act on the game
-// layer, which decides what each role is allowed to know and do. See
-// docs/DESIGN.md §7.
+// The shell never touches the simulation. Global commands read game views;
+// station commands are generated from the game's order catalogue, so the
+// role you play defines exactly what you can type.
 package shell
 
 import (
@@ -19,56 +20,53 @@ import (
 type Kind int
 
 const (
-	Info  Kind = iota // normal command output
+	Info  Kind = iota // command output
 	Echo              // the command the player typed
 	Error             // a rejected or failed command
-	Event             // something that happened in the world
+	Event             // a ship's log entry (see Level)
 )
 
 // Line is one line of shell output.
 type Line struct {
-	Kind Kind
-	Text string
+	Kind  Kind
+	Level game.Level // for Event lines
+	Text  string
 }
 
 // Result is the outcome of executing a line.
 type Result struct {
 	Lines []Line
-	Clear bool // clear the output pane
-	Quit  bool // leave the game
+	Clear bool
+	Quit  bool
 }
 
-// Context is what a command gets to work with.
+// Context is what a command runs with.
 type Context struct {
 	Game  *game.Game
 	Shell *Shell
+	Cmd   *Command
 	Args  []string
 	res   *Result
 }
 
-// Print adds an info line to the result.
+// Print adds an info line.
 func (c *Context) Print(format string, a ...any) {
-	c.res.Lines = append(c.res.Lines, Line{Info, fmt.Sprintf(format, a...)})
+	c.res.Lines = append(c.res.Lines, Line{Kind: Info, Text: fmt.Sprintf(format, a...)})
 }
 
-// Event adds an event line to the result.
-func (c *Context) Event(format string, a ...any) {
-	c.res.Lines = append(c.res.Lines, Line{Event, fmt.Sprintf(format, a...)})
-}
-
-// Command is one verb in the bridge language.
+// Command is one verb. Order commands carry their game definition; their Run
+// is generic.
 type Command struct {
 	Name    string
 	Aliases []string
-	Usage   string // e.g. "wait [ticks]"
-	Summary string // one line
-	Help    string // optional longer help
-	// Roles that may use the command. Nil means every role (a global command).
+	Usage   string
+	Summary string
+	// Roles that may use it; nil = every role.
 	Roles []game.Role
-	// Owner is the station named in "not your station" messages. Defaults to
-	// the first entry in Roles.
-	Owner game.Role
+	Order *game.OrderDef
 	Run   func(c *Context) error
+	// Complete returns candidates for argument i given the words so far.
+	Complete func(s *Shell, words []string, i int) []string
 }
 
 // Global reports whether every role may use the command.
@@ -77,86 +75,117 @@ func (c *Command) Global() bool { return c.Roles == nil }
 // Allows reports whether role r may use the command.
 func (c *Command) Allows(r game.Role) bool { return c.Global() || slices.Contains(c.Roles, r) }
 
-// Shell holds the registry and command history.
+func (c *Command) owner() game.Role {
+	if len(c.Roles) > 0 {
+		return c.Roles[0]
+	}
+	return game.Captain
+}
+
+func (c *Command) names() []string { return append([]string{c.Name}, c.Aliases...) }
+
+// Shell holds the registry, history and aliases.
 type Shell struct {
 	Game    *game.Game
 	History []string
+	Aliases map[string]string
 	cmds    []*Command
 }
 
-// New creates a shell for g with the global commands registered.
+// New creates a shell for g with global and station commands registered.
 func New(g *game.Game) *Shell {
-	s := &Shell{Game: g}
+	s := &Shell{Game: g, Aliases: map[string]string{}}
 	registerGlobals(s)
+	for _, d := range game.OrderDefs() {
+		s.Register(orderCommand(d))
+	}
 	return s
 }
 
-// Register adds a command. It panics on a duplicate name or alias, which is a
-// programming error.
+// Register adds a command. A name may be shared only by commands for
+// different roles (e.g. Sensors' and EW's "analyze"); anything else panics.
 func (s *Shell) Register(c *Command) {
-	for _, n := range append([]string{c.Name}, c.Aliases...) {
-		if s.exact(n) != nil {
-			panic("shell: duplicate command name " + n)
+	for _, n := range c.names() {
+		for _, o := range s.cmds {
+			if !slices.Contains(o.names(), n) {
+				continue
+			}
+			if o.Global() || c.Global() || slices.ContainsFunc(c.Roles, o.Allows) {
+				panic("shell: duplicate command name " + n)
+			}
 		}
-	}
-	if c.Roles != nil && c.Owner == 0 {
-		c.Owner = c.Roles[0]
 	}
 	s.cmds = append(s.cmds, c)
 }
 
-// Commands returns the registered commands sorted by name.
+// Commands returns commands sorted by name.
 func (s *Shell) Commands() []*Command {
 	out := slices.Clone(s.cmds)
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 
-func (s *Shell) exact(word string) *Command {
-	for _, c := range s.cmds {
-		if c.Name == word || slices.Contains(c.Aliases, word) {
-			return c
-		}
-	}
-	return nil
-}
-
-// Lookup resolves a verb by exact name or alias, then by unique prefix.
-func (s *Shell) Lookup(word string) (*Command, error) {
+// lookupFor resolves a verb for role r: exact name or alias first, then a
+// unique prefix among the commands r may use.
+func (s *Shell) lookupFor(word string, r game.Role) (*Command, error) {
 	word = strings.ToLower(word)
-	if c := s.exact(word); c != nil {
-		return c, nil
-	}
-	var matches []*Command
-	for _, c := range s.cmds {
-		for _, n := range append([]string{c.Name}, c.Aliases...) {
+	var prefix []*Command
+	for _, c := range s.Commands() {
+		if !c.Allows(r) {
+			continue
+		}
+		if slices.Contains(c.names(), word) {
+			return c, nil
+		}
+		for _, n := range c.names() {
 			if strings.HasPrefix(n, word) {
-				if !slices.Contains(matches, c) {
-					matches = append(matches, c)
-				}
+				prefix = append(prefix, c)
 				break
 			}
 		}
 	}
-	switch len(matches) {
+	switch len(prefix) {
 	case 1:
-		return matches[0], nil
+		return prefix[0], nil
 	case 0:
-		return nil, s.unknown(word)
-	default:
-		names := make([]string, len(matches))
-		for i, m := range matches {
-			names[i] = m.Name
-		}
-		sort.Strings(names)
-		return nil, fmt.Errorf("%q is ambiguous: %s", word, strings.Join(names, ", "))
+		return nil, s.notFound(word, r)
 	}
+	names := make([]string, len(prefix))
+	for i, c := range prefix {
+		names[i] = c.Name
+	}
+	return nil, fmt.Errorf("%q is ambiguous: %s", word, strings.Join(names, ", "))
 }
 
-func (s *Shell) unknown(word string) error {
+// Lookup resolves a verb for the player's role.
+func (s *Shell) Lookup(word string) (*Command, error) { return s.lookupFor(word, s.Game.Role) }
+
+// notFound explains why word is not available to r (design §7.6): it belongs
+// to another station, or it does not exist (with a suggestion).
+func (s *Shell) notFound(word string, r game.Role) error {
+	var owners []*Command
+	for _, c := range s.cmds {
+		if slices.Contains(c.names(), word) {
+			owners = append(owners, c)
+		}
+	}
+	if len(owners) > 0 {
+		var who []string
+		for _, c := range owners {
+			who = append(who, c.owner().String())
+		}
+		if r == game.Captain {
+			at := strings.ToLower(owners[0].owner().Short())
+			return fmt.Errorf("'%s' is a %s command. As captain: @%s %s ...", word, strings.Join(who, " or "), at, word)
+		}
+		return fmt.Errorf("not your station: %s owns '%s'", strings.Join(who, " and "), word)
+	}
 	best, bestD := "", 3
 	for _, c := range s.cmds {
-		for _, n := range append([]string{c.Name}, c.Aliases...) {
+		if !c.Allows(r) {
+			continue
+		}
+		for _, n := range c.names() {
 			if d := levenshtein(word, n); d < bestD {
 				best, bestD = n, d
 			}
@@ -168,22 +197,11 @@ func (s *Shell) unknown(word string) error {
 	return fmt.Errorf("unknown command %q. Type 'help' for a list", word)
 }
 
-// authorize checks the player's role against the command (design §7.6).
-func (s *Shell) authorize(c *Command) error {
-	r := s.Game.Role
-	if c.Allows(r) {
-		return nil
-	}
-	if r == game.Captain {
-		return fmt.Errorf("'%s' is a %s command. As captain: @%s %s ...",
-			c.Name, c.Owner, strings.ToLower(c.Owner.Short()), c.Name)
-	}
-	return fmt.Errorf("not your station: %s owns '%s'", c.Owner, c.Name)
-}
+// maxAliasDepth stops alias loops.
+const maxAliasDepth = 4
 
-// Exec runs a full input line (possibly several ';'-separated commands).
-// Later commands still run if an earlier one fails, matching a real
-// console where each instruction is acknowledged separately.
+// Exec runs a full input line. Later commands still run if one fails, as each
+// instruction on a real bridge is acknowledged separately.
 func (s *Shell) Exec(line string) Result {
 	var res Result
 	line = strings.TrimSpace(line)
@@ -191,57 +209,221 @@ func (s *Shell) Exec(line string) Result {
 		return res
 	}
 	s.History = append(s.History, line)
-	for _, seg := range SplitCommands(line) {
-		if err := s.run(seg, &res); err != nil {
-			res.Lines = append(res.Lines, Line{Error, err.Error()})
-		}
-		if res.Quit {
-			break
-		}
+	s.execLine(line, &res, 0)
+	for _, e := range s.Game.DrainLog() {
+		res.Lines = append(res.Lines, Line{Kind: Event, Level: e.Level, Text: fmt.Sprintf("T+%03d %s", e.Tick, e.Text)})
 	}
 	return res
 }
 
-func (s *Shell) run(seg string, res *Result) error {
-	words, err := Tokenize(seg)
-	if err != nil || len(words) == 0 {
-		return err
+func (s *Shell) execLine(line string, res *Result, depth int) {
+	for _, seg := range SplitCommands(line) {
+		if res.Quit {
+			return
+		}
+		words, err := Tokenize(seg)
+		if err == nil && len(words) > 0 {
+			if exp, ok := s.Aliases[strings.ToLower(words[0])]; ok {
+				if depth >= maxAliasDepth {
+					err = fmt.Errorf("alias %q nests too deeply", words[0])
+				} else {
+					s.execLine(exp+" "+strings.Join(words[1:], " "), res, depth+1)
+					continue
+				}
+			}
+		}
+		if err == nil {
+			err = s.run(words, res)
+		}
+		if err != nil {
+			res.Lines = append(res.Lines, Line{Kind: Error, Text: err.Error()})
+		}
+	}
+}
+
+func (s *Shell) run(words []string, res *Result) error {
+	if len(words) == 0 {
+		return nil
+	}
+	// "@eng reactor 60" is "order eng reactor 60".
+	if st, ok := strings.CutPrefix(words[0], "@"); ok {
+		words = append([]string{"order", st}, words[1:]...)
+		if st == "" {
+			return fmt.Errorf("usage: @station command ...")
+		}
 	}
 	c, err := s.Lookup(words[0])
 	if err != nil {
 		return err
 	}
-	if err := s.authorize(c); err != nil {
-		return err
-	}
-	return c.Run(&Context{Game: s.Game, Shell: s, Args: words[1:], res: res})
+	return c.Run(&Context{Game: s.Game, Shell: s, Cmd: c, Args: words[1:], res: res})
 }
 
-// Complete returns the completion candidates for the verb being typed, and
-// the input with the longest common prefix filled in. Only the first word is
-// completed for now; argument completion arrives with role commands.
-func (s *Shell) Complete(input string) (string, []string) {
-	if strings.ContainsAny(input, " ;") {
-		return input, nil
+// --- Order commands -------------------------------------------------------
+
+func orderCommand(d *game.OrderDef) *Command {
+	return &Command{
+		Name: d.Verb, Usage: d.Usage(), Summary: d.Summary,
+		Roles: []game.Role{d.Role}, Order: d,
+		Run: func(c *Context) error {
+			args, preview := splitPreview(c.Args)
+			v, err := game.ParseArgs(d.Args, args)
+			if err != nil {
+				return fmt.Errorf("%s: %v (usage: %s)", d.Verb, err, d.Usage())
+			}
+			if preview {
+				for _, l := range c.Game.Preview(d, v, false) {
+					c.Print("%s", l)
+				}
+				return nil
+			}
+			ack, err := c.Game.Issue(d, v)
+			if err != nil {
+				return fmt.Errorf("%s: %v", d.Role.Short(), err)
+			}
+			c.Print("%s", ack)
+			return nil
+		},
+		Complete: func(s *Shell, words []string, i int) []string { return argCandidates(s, d, words, i) },
 	}
-	word := strings.ToLower(input)
-	var cands []string
-	for _, c := range s.Commands() {
-		if c.Allows(s.Game.Role) && strings.HasPrefix(c.Name, word) {
-			cands = append(cands, c.Name)
+}
+
+// splitPreview removes a trailing "?" (or "x?") and reports whether it was there.
+func splitPreview(args []string) ([]string, bool) {
+	if n := len(args); n > 0 {
+		last := args[n-1]
+		if last == "?" {
+			return args[:n-1], true
+		}
+		if strings.HasSuffix(last, "?") {
+			return append(args[:n-1:n-1], strings.TrimSuffix(last, "?")), true
 		}
 	}
-	if len(cands) == 0 {
+	return args, false
+}
+
+// argCandidates completes argument i of an order.
+func argCandidates(s *Shell, d *game.OrderDef, words []string, i int) []string {
+	if i >= len(d.Args) {
+		return nil
+	}
+	a := d.Args[i]
+	if d.Verb == "ask" && i == 1 && len(words) > 0 {
+		if r, err := game.ParseStation(words[0]); err == nil {
+			var out []string
+			for _, t := range game.TopicsFor(r) {
+				out = append(out, t.Name)
+			}
+			return out
+		}
+	}
+	return a.Enum
+}
+
+// --- Completion and hints -------------------------------------------------
+
+// Complete returns the input with the word under the cursor (the last word)
+// completed as far as it is unambiguous, plus the candidates.
+func (s *Shell) Complete(input string) (string, []string) {
+	head, cur := input, ""
+	if i := strings.LastIndexAny(input, " ;"); i >= 0 {
+		head, cur = input[:i+1], input[i+1:]
+	} else {
+		head = ""
+		cur = input
+	}
+	seg := head
+	if i := strings.LastIndex(seg, ";"); i >= 0 {
+		seg = seg[i+1:]
+	}
+	words := strings.Fields(seg)
+	cands := s.candidates(words)
+	var match []string
+	for _, c := range cands {
+		if strings.HasPrefix(c, strings.ToLower(cur)) {
+			match = append(match, c)
+		}
+	}
+	if len(match) == 0 {
 		return input, nil
 	}
-	prefix := cands[0]
-	for _, c := range cands[1:] {
-		for !strings.HasPrefix(c, prefix) {
+	prefix := match[0]
+	for _, m := range match[1:] {
+		for !strings.HasPrefix(m, prefix) {
 			prefix = prefix[:len(prefix)-1]
 		}
 	}
-	if len(cands) == 1 {
+	if len(match) == 1 {
 		prefix += " "
 	}
-	return prefix, cands
+	return head + prefix, match
+}
+
+// candidates lists completions for the next word after words.
+func (s *Shell) candidates(words []string) []string {
+	r := s.Game.Role
+	if len(words) == 0 {
+		var out []string
+		for _, c := range s.Commands() {
+			if c.Allows(r) {
+				out = append(out, c.Name)
+			}
+		}
+		for a := range s.Aliases {
+			out = append(out, a)
+		}
+		if r == game.Captain {
+			for _, st := range []string{"@helm", "@tac", "@eng", "@sens", "@ew"} {
+				out = append(out, st)
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
+	if st, ok := strings.CutPrefix(words[0], "@"); ok {
+		words = append([]string{"order", st}, words[1:]...)
+	}
+	c, err := s.Lookup(words[0])
+	if err != nil || c.Complete == nil {
+		return nil
+	}
+	return c.Complete(s, words[1:], len(words)-1)
+}
+
+// Hint describes the command being typed: usage and, for orders, cost.
+func (s *Shell) Hint(input string) string {
+	seg := input
+	if i := strings.LastIndex(seg, ";"); i >= 0 {
+		seg = seg[i+1:]
+	}
+	words := strings.Fields(seg)
+	if len(words) == 0 {
+		return ""
+	}
+	if st, ok := strings.CutPrefix(words[0], "@"); ok {
+		r, err := game.ParseStation(st)
+		if err != nil || len(words) < 2 {
+			return "@station command ...  (relay an order: 1 tick of your time)"
+		}
+		c, err := s.lookupFor(words[1], r)
+		if err != nil || c.Order == nil {
+			return ""
+		}
+		return fmt.Sprintf("@%s %s  · relay 1t + %s at %s", st, c.Usage, orderCost(c.Order), r.Short())
+	}
+	c, err := s.Lookup(words[0])
+	if err != nil {
+		return ""
+	}
+	if c.Order != nil {
+		return fmt.Sprintf("%s  · %s", c.Usage, orderCost(c.Order))
+	}
+	return c.Usage + "  · free"
+}
+
+func orderCost(d *game.OrderDef) string {
+	if d.Physical != nil {
+		return "time depends on the maneuver"
+	}
+	return fmt.Sprintf("%dt", d.Base)
 }

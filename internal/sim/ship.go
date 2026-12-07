@@ -368,9 +368,26 @@ func (s *Ship) step(grav Vec2) {
 	s.Vel = s.Vel.Add(dvThrust).Add(grav.Scale(Dt))
 	s.Pos = s.Pos.Add(s.Vel.Scale(Dt))
 
-	// 7. Reactor lag toward the setpoint. Heat (step 8) uses the output at the
-	// start of the tick, so remember it first.
+	// 7–8. Reactor lag and coolant loop.
+	s.reactorAndHeat()
+
+	// 9. Capacitor bank.
+	charge := 0.0
+	if s.Charging {
+		charge = sp.ChargePower * s.Satisfaction[LoadWeapons] * s.Integrity[SysWeapons]
+	}
+	s.CapE = math.Min(sp.CapMax, (1-sp.CapLeak*Dt)*s.CapE+charge*Dt)
+
+	s.IRTransient /= 2
+}
+
+// reactorAndHeat applies steps 7 and 8 of the per-tick update. Heat uses the
+// reactor output at the start of the tick.
+func (s *Ship) reactorAndHeat() {
+	sp := &s.Spec
 	peK := s.ReactorPe
+
+	// 7. Reactor lag toward the setpoint.
 	set := Clamp(s.ReactorSet, 0, s.ReactorLimit())
 	if s.Scrammed {
 		set = 0
@@ -381,15 +398,24 @@ func (s *Ship) step(grav Vec2) {
 	s.HeatIn = peK/sp.ReactorEff + sp.DriveWaste*s.ThrustFrac
 	s.HeatOut = s.HeatRejection(s.CoolantT)
 	s.CoolantT = math.Max(SpaceTemp, s.CoolantT+Dt*(s.HeatIn-s.HeatOut)/sp.HeatCap)
+}
 
-	// 9. Capacitor bank.
-	charge := 0.0
-	if s.Charging {
-		charge = sp.ChargePower * s.Satisfaction[LoadWeapons] * s.Integrity[SysWeapons]
+// ProjectThermal predicts coolant temperature for the next n ticks if the
+// reactor were set to set and the radiators were deployed or not, assuming
+// the current drive burn continues. It runs the same update rule as the real
+// tick (including the SCRAM interlock) on a copy of the ship.
+func (s *Ship) ProjectThermal(set float64, deployed bool, n int) []float64 {
+	c := *s
+	c.ReactorSet, c.RadiatorsDeployed = set, deployed
+	out := make([]float64, n)
+	for i := range out {
+		c.reactorAndHeat()
+		if c.CoolantT >= TempScram && !c.Override {
+			c.Scrammed = true
+		}
+		out[i] = c.CoolantT
 	}
-	s.CapE = math.Min(sp.CapMax, (1-sp.CapLeak*Dt)*s.CapE+charge*Dt)
-
-	s.IRTransient /= 2
+	return out
 }
 
 // AddHeat dumps energy (J) into the coolant loop.

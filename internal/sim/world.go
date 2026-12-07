@@ -23,6 +23,7 @@ const (
 	EvScram
 	EvNewTrack
 	EvTrackLost
+	EvFCTrackLost
 	EvShipDestroyed
 )
 
@@ -275,6 +276,6 @@ func (w *World) sense(s *Ship) {
 	}
 	if s.FCTrack != nil && s.FCTrack.PosSigma() > TrackDropSigma {
 		s.FCTrack = nil
-		w.emit(EvTrackLost, s.ID, s.FCTarget, "%s: fire-control track lost", s.Name)
+		w.emit(EvFCTrackLost, s.ID, s.FCTarget, "%s: fire-control track lost", s.Name)
 	}
 }

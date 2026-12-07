@@ -6,7 +6,7 @@ Star Bridge is a turn-based, text-driven bridge simulator. You play one bridge p
 
 Time moves in discrete **ticks**, and every decision costs some. Stations can only do one thing at a time, information is never free, and each officer sees more of their own domain than the captain ever will. The captain's job is to synthesize conflicting reports into good decisions before the clock runs out.
 
-> **Status: early development (milestone M0).** The shell, prompt and mission clock work; the simulation and stations are being built. See the [design document](docs/DESIGN.md) and its roadmap.
+> **Status: early development (milestone M2).** The physics, every station's command set, captain relays, reports and queries all work in a sandbox encounter. Crew doctrine, the enemy AI and real scenarios come next. See the [design document](docs/DESIGN.md) and its roadmap.
 
 ## Install
 
@@ -30,10 +30,19 @@ starbridge --version
 At the prompt, type `help`. Commands can be abbreviated (`w` = `wait`), chained with `;`, and completed with Tab. Time only advances when you `wait`.
 
 ```
-CAPT T+000> wait 2; whoami
-T+002  2 tick(s) elapse (20 s).
-Captain aboard ISV Meridian. Mission PICKET DUTY, T+002 of 090.
+CAPT T+000> next
+── 3 tick(s) pass: warning from SENS. T+003 ──
+T+003 SENS: new contact C1, bearing 037, 283 km (±4.0 km).
+CAPT T+003> @sens active on; @sens handoff
+CAPT: @sens active on, 1 tick.
+CAPT: @sens handoff queued (position 1, behind @sens active on).
+CAPT T+003> ask eng ticks-to-critical reactor=90
+CAPT T+003> @tac fire 2 ?
+fire 2: 1 tick (captain relays) + 1 tick at TAC
+  would be refused now: weapons are on HOLD (captain: roe free)
 ```
+
+As captain you never see the station consoles: you read reports, ask questions and relay orders, and each of those costs you time. Station players get their full console with `show <panel>`.
 
 A terminal of at least 100×32 is recommended.
 

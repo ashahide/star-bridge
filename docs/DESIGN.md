@@ -475,7 +475,7 @@ docs/                  this document, model notes, scenario authoring guide
 |---|---|
 | **M0 Scaffold** ✅ | Module, CI, README, this doc, empty UI with header / output / prompt |
 | **M1 Physics core** ✅ | Per-tick ship update, power bus, thermal, detection, tracks, gravity bodies and occlusion, world tick, plus tests |
-| **M2 Decision layer + shell** | Orders, captain and station busy model and queues, advance modes, log, reports, queries; command parser, registry, role permissions, global commands, completion |
+| **M2 Decision layer + shell** ✅ | Orders, captain and station busy model and queues, advance modes, log, reports, queries; command parser, registry, role permissions, global commands, completion |
 | **M3 Crew doctrine** | Posture rule engine, default and optimized postures, ship-wide postures |
 | **M4 Playable slice** | Captain role end to end, station roles playable, Picket Duty, enemy AI, win/lose |
 | **M5 Balance** | Headless bot runs, tuning against the calibration targets above |
@@ -500,6 +500,8 @@ docs/                  this document, model notes, scenario authoring guide
 | D10 | The clock only advances on explicit time commands (`wait`, `next`), even while the captain is busy | 2026-12-06 |
 | D11 | Each station (and the captain) has an order queue of up to 3 orders | 2026-12-06 |
 | D12 | The simulation is fully discretized: one explicit update rule per quantity per tick (Δt = 10 s). No ODE integration and no substeps | 2026-12-06 |
+| D13 | Order timing: settings and toggles (throttle, reactor, jam, alert, fire, decoy, …) take effect when the order **starts**, and the station stays busy for the duration. Physical work (radiators, repairs, FC lock, hand-off, analysis, reactor restart) takes effect when it **completes**. Captain relays deliver the order at the end of the captain's tick | 2026-12-06 |
+| D14 | Until the AI captain exists (M7), a player in a station role sails under standing orders: weapons free | 2026-12-06 |
 
 ## 12. Open questions
 

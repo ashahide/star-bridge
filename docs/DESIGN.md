@@ -1,0 +1,498 @@
+# Star Bridge: Design Document
+
+> Status: **draft / planning**. Nothing here is final. The numbers are starting points that will be tuned in playtesting.
+
+## 1. Vision
+
+Star Bridge is a terminal game about running the bridge of a future naval starship. You make the kind of decisions a crew makes in FTL or Star Trek, and a physics simulation sits underneath them.
+
+- **Decision-driven, turn-based time.** Time moves in discrete **ticks** (1 tick = 10 simulated seconds). Nothing happens until the player advances time. Every order takes some number of ticks, and those ticks are the main resource.
+- **Distinct stations.** Helm, Tactical, Engineering, Sensors and EW each have their own console, their own mental model and their own failure modes.
+- **The captain synthesizes.** Each station sees *more detail* than the captain. The captain **never sees a station console directly**. The captain only gets synthesized, time-stamped, sometimes stale **reports and recommendations**, and the stations' recommendations often conflict. The captain can **query** an officer for more detail, but that costs time. To make good decisions, the captain has to weigh several partial viewpoints against each other.
+- **Crew with doctrine.** Stations aren't idle puppets. Each officer runs a **doctrine** (a default posture plus a few optimized ones such as defense, speed or stealth) and acts on their own between captain orders.
+- **Played by typing commands.** A shell-like prompt with a broad set of global commands that work everywhere, plus a command set specific to each station. The role you play decides what you are allowed to do (§7).
+- **Real (but abstract) physics.** Vectors, the rocket equation, Stefan–Boltzmann heat rejection, a first-order reactor response, radar and inverse-square detection, and Kalman-filter tracks. The models are simple algebraic relations and low-order ODEs that the player can feel and reason about.
+- **One installable binary.** Pure Go, `go install`-able, runs in any modern terminal. Open source (Apache-2.0).
+
+### Design pillars
+
+1. **Every choice has a cost.** You pay in time, power, heat, fuel, signature, or crew fatigue, usually in more than one.
+2. **Information is a resource.** Better information is available, but getting it costs time and/or reveals you.
+3. **Stations have opinions.** Each station optimizes for its own domain. The captain owns the trade-offs.
+4. **Legible simulation.** Every readout comes from a real model. A player who learns the models plays better.
+
+---
+
+## 2. Core loop
+
+```
+ ┌─────────────────────────────────────────────────────────────────┐
+ │ 1. Read the situation   (reports; query officers, which costs   │
+ │                          time)                                  │
+ │ 2. Decide               (direct orders, postures, alert, ROE)   │
+ │ 3. Advance time         (1 tick, or "until something happens")  │
+ │ 4. Orders complete, officers act on doctrine, sim integrates,   │
+ │    events fire, reports update                                  │
+ └─────────────────────────────────────────────────────────────────┘
+```
+
+- **Stations are serial.** A station that is busy (e.g. Helm turning for 4 ticks) can't take another order until it finishes or the order is cancelled. That is why durations create real dilemmas.
+- **Stations run in parallel.** Five stations can work at once. Good captains keep everyone productively busy.
+- **Advance modes:** `step` (1 tick), or `until event` (stop when a station becomes free, a warning fires, or N ticks pass).
+- **Order durations** depend on physics (turn time = Δθ / turn rate) or on the crew (scan = 1 tick, damage control = 4 ticks). Crew-bound durations are modified by alert level and fatigue. Physics-bound ones are not.
+
+---
+
+## 3. Information architecture (the central mechanic)
+
+There are three layers of knowledge, and the game never shows layer 1 to the player (except in a `--truth` debug mode).
+
+| Layer | Who sees it | Example |
+|---|---|---|
+| **1. Truth** | Simulation only | Enemy is at (212.4 km, 88.1 km), coolant 1,140 K |
+| **2. Station knowledge** | That station's console, live | Sensors: Kalman track ±1.8 km, 3 passive hits. Tactical: *its own* fire-control track, handed off 4 ticks ago, now ±6 km |
+| **3. Captain picture** | Captain console | Synthesized reports from each station, stamped with their age, plus each station's recommendation. **No direct console access** |
+
+### Key consequences
+
+- **Tracks are per-station.** Sensors maintains the master track. Tactical only gets one when Sensors **hands off** a copy (1 tick), or when Tactical locks its own fire-control radar (which emits). A handed-off track coasts and degrades. Tactical's estimated Pk can be *wrong* because it is computed from Tactical's belief, not the truth.
+- **Reports are snapshots, and they are synthesized.** Stations report on a cadence (e.g. every 2–3 ticks). A report is the officer's *summary*: a status level, a headline, 2–4 key figures, and a recommendation. It never contains the raw console. A report says "as of T+14", and the captain's plot shows the contact where Sensors *thought* it was then.
+- **Queries cost time.** If the captain wants more than a report, they have to ask an officer, and asking takes ticks (see §4.1 and §4.7). Information is never free on the bridge.
+- **Recommendations conflict by design.** Each station has local heuristics that produce advice:
+  - Engineering: "Coolant critical in 4 ticks, reduce reactor or deploy radiators."
+  - EW: "Deployed radiators put our IR signature at 40×. Retract to stay dark."
+  - Tactical: "Need capacitors charged, request +60 MW."
+  - Sensors: "Track degrading, recommend an active scan." (This reveals us.)
+  The captain resolves these. There is no "correct" button.
+- **Hidden variables can be estimated, at a cost.** EW *signal analysis* (2 ticks) estimates how well the enemy is tracking *us*. Sensors *deep analysis* (3 ticks) classifies the contact and estimates its heat and damage state. Those are the inputs that let the captain decide whether to stay dark or go loud.
+
+### Multiplayer-ready by construction
+
+Because each station's view is built only from station-scoped state, the same architecture later supports **one human per station** over a network (Artemis-style). Any station a human isn't playing is run by its AI officer under doctrine (§4.7).
+
+---
+
+## 4. Stations
+
+Each station has: a **console** (detailed, live panels), an **order list**, a **report generator**, and **advice heuristics**.
+
+### 4.1 Captain
+*Plays as:* the synthesizer. The captain has no consoles, only reports, queries, and orders. The levers are few but have broad effects.
+
+The captain has their own **busy slot**, just like every station. Queries, orders, and posture changes all spend the captain's time, so the captain must choose between *learning more* and *acting now*.
+
+**Command orders**
+
+| Order | Ticks | Effect / trade-off |
+|---|---|---|
+| Direct order to a station | 1 (captain) + the order's own duration (station) | Gives any station order from §4.2–4.6. Overrides doctrine for that order |
+| Set station posture | 1 | Changes one station's doctrine (§4.7) |
+| Ship-wide posture (e.g. "Battle stations: defense") | 2 | Sets a coordinated posture on all stations at once |
+| Set alert condition (Green/Yellow/Red) | 1 | Red: crew orders ×0.75 duration, +25 MW readiness load, fatigue builds fast. Green: slower, crew recovers |
+| Rules of engagement (Hold / Free) | 1 | Tactical cannot fire or launch while weapons are held, under any doctrine |
+| Authorize engineering override | 1 | Allows reactor up to 120% and disables auto-SCRAM (risk of containment failure) |
+
+**Queries (information costs time)**
+
+| Query | Captain ticks | Station cost | Returns |
+|---|---|---|---|
+| Status round, all stations | 1 | none | Fresh report from every station |
+| Ask a specific question | 1 | none | A targeted answer from the station's knowledge, e.g. "Engineering: ticks to critical at reactor 80%?", "Sensors: confidence the contact is a warship?", "Tactical: Pk if we close to 50 km?" |
+| Detailed briefing | 2 | none | Expanded report: key figures with trends, the officer's alternatives ranked with their trade-offs, and their uncertainty |
+| Cross-check ("Sensors and Tactical, reconcile your tracks") | 2 | none | Surfaces disagreement between stations' beliefs (e.g. a stale fire-control track) |
+
+For now, queries cost only the captain's time; they never interrupt the officer (D6). Answers are framed in the officer's terms and carry the officer's uncertainty. They come from station knowledge (layer 2), never from the truth.
+
+**Console (the only screen the captain sees):**
+- the report board: station, report age, status level, headline, recommendation;
+- a combined plot built from the *reported* track (with its age and uncertainty);
+- the answers to recent queries;
+- mission clock and objectives;
+- crew fatigue, alert, ROE, and the current posture of each station;
+- what each station is doing right now (order name and ticks remaining, never its console).
+
+### 4.2 Helm (navigation)
+*Plays as:* geometry and momentum. It thinks in vectors, closest approach, and Δv budget.
+
+| Order | Ticks | Notes |
+|---|---|---|
+| Set heading (compass) | ⌈Δθ / turn rate⌉ | ~3°/s, so a 180° flip takes ~6 ticks |
+| Set throttle 0–100% | 1 | Plume is extremely bright in IR; drive waste heat |
+| Point at / away from contact | by angle | Uses **Sensors' track**, so a bad track gives a bad course |
+| Flip to retrograde | by angle | |
+| Point prograde / radial in / radial out (relative to the nearest body) | by angle | Orbital burn directions (§5.7) |
+| Evasive pattern on/off | 1 | Random lateral jinks each tick: spoils enemy firing solutions, costs fuel and heat |
+
+**Console:** heading tape, velocity vector, speed, Δv remaining (rocket equation), fuel, CPA/TCA to contact, distance to patrol post, orbital elements around the nearest body (periapsis, apoapsis, period, or escape), and a plot with velocity leader and predicted trajectory.
+
+### 4.3 Tactical (weapons)
+*Plays as:* probability and timing. It turns a track into a firing solution.
+
+| Order | Ticks | Notes |
+|---|---|---|
+| Charge capacitors on/off | 1 | Draws power from the bus |
+| Fire railgun (1–4 slugs) | 1 | Needs weapons free, an FC track, and stored energy. Adds heat |
+| Launch missiles (1–2) | 1 | Limited stock. Midcourse guided by FC track, terminal seeker |
+| Fire-control radar lock | 2 | Needs a cue (an existing FC track). High-quality updates, but a big EM emission |
+| Point defense arm/disarm | 1 | Power draw; intercepts inbound missiles |
+
+**Console:** capacitor charge and shots ready, magazine, FC track quality and age, **estimated Pk** (from its own covariance), time of flight, inbound missiles, ROE status.
+
+### 4.4 Engineering
+*Plays as:* the stock-and-flow manager. It cares about heat, power, and integrity.
+
+| Order | Ticks | Notes |
+|---|---|---|
+| Set reactor output 0–100% (120% with override) | 1 | Reactor responds with lag τ ≈ 20 s |
+| Deploy / retract radiators | 2 | Deployed: ~13× heat rejection, but huge IR signature and a bigger target |
+| Emergency coolant flush (3 charges) | 1 | −250 K instantly, plus a big IR flare |
+| Set power priority | 1 | Load-shedding order when demand > supply |
+| Damage control (choose subsystem) | 4 | +35% integrity |
+| Restart reactor (after SCRAM) | 4 | |
+
+**Console:** reactor output vs setpoint, coolant temperature with trend and ticks-to-critical, heat in vs heat out, power bus table (demand / allocated / satisfaction per load), subsystem integrity, and sparklines.
+
+### 4.5 Sensors
+*Plays as:* the estimator. It manages uncertainty and decides when it's worth paying to see.
+
+| Order | Ticks | Notes |
+|---|---|---|
+| Active scan (single pulse) | 1 | One high-quality radar return; one-tick EM spike |
+| Active mode on/off | 1 | Continuous radar: great track, and we are a lighthouse |
+| Hand off track to Tactical | 1 | Copies the current track into fire control |
+| Deep analysis | 3 | Classification, estimated enemy heat state and damage |
+
+**Console:** contact list, track σ position/velocity, track age, SNR history, uncertainty ellipse on the plot, range/bearing/closing rate, inbound missiles.
+
+### 4.6 EW (electronic warfare)
+*Plays as:* the signature manager. It thinks about who sees whom, and how well.
+
+| Order | Ticks | Notes |
+|---|---|---|
+| Jamming on/off | 1 | Raises noise at the enemy's radar receiver. Makes us loud passively ("home on jam") |
+| ECCM on/off | 1 | Cuts the effect of enemy jamming on our radar; costs power |
+| EMCON on/off | 1 | Minimum emissions; forbids active sensors, FC radar, jamming |
+| Launch decoy | 1 | Limited. Seduces enemy sensor measurements and missile seekers |
+| Signal analysis | 2 | Estimates the enemy's track quality on *us*, and detects enemy FC lock |
+
+**Console:** our IR and EM signatures, estimated detection range against us, enemy emissions detected, jamming/ECCM state, decoys in flight.
+
+### 4.7 Crew autonomy and doctrine
+
+Every station is crewed by an **officer** who acts on their own whenever their station is idle. What they do is set by a **posture** (doctrine). Each station has a **Default** posture and a few **optimized** postures. Each posture is a small, readable rule set: conditions, then the orders the station issues itself.
+
+**Rules of autonomy**
+- A direct captain order always takes priority. The officer finishes it, then goes back to their posture.
+- Doctrine can never exceed the captain's authorizations: no firing under Weapons Hold, no reactor >100% without override, no emissions under EMCON.
+- Self-issued orders use the same order definitions, durations, and costs as captain orders. Autonomy saves the captain's *attention*, not the ship's time.
+- Each self-issued order appears in the log ("ENG (cold running): retracting radiators"). The next report explains why.
+- Doctrine is deliberately *good but not optimal*. Each posture optimizes for one thing and is blind to the others, which is why the captain has to synthesize.
+
+**Postures (starting set)**
+
+| Station | Default | Optimized postures |
+|---|---|---|
+| Helm | **Hold station**: stay near the post, match the contact's velocity at a safe distance | **Evasive** (jink when threatened, keep the contact off the bow), **Intercept / speed** (close on the contact, maximum burn), **Economy** (minimal burns, preserve Δv) |
+| Tactical | **Measured**: fire when estimated Pk ≥ 50%, PD auto-arms when missiles are inbound | **Defensive** (PD and capacitors first, fire only in self-defense), **Aggressive** (fire at Pk ≥ 25%, launch missiles early), **Conserve** (Pk ≥ 70%, no missiles without a direct order) |
+| Engineering | **Balanced**: keep coolant under 1,100 K, meet demand where possible | **Max power** (run hot, accept heat risk), **Cold running** (radiators stowed, minimum reactor, signature first), **Damage control** (repairs first, conservative power) |
+| Sensors | **Standard**: passive, hand off to Tactical automatically when the track is good, active pulse when the track is lost | **Stealth** (passive only, never emits), **Full picture** (continuous active radar) |
+| EW | **Standard**: ECCM when jammed, decoys against inbound missiles | **Stealth** (EMCON, no jamming), **Defensive** (jam whenever targeted, decoys early), **Offensive** (jam to degrade their tracks while we attack) |
+
+**Ship-wide postures** set coordinated combinations with one captain order (2 ticks):
+
+| Ship posture | Helm | Tactical | Engineering | Sensors | EW |
+|---|---|---|---|---|---|
+| Run silent | Economy | Conserve | Cold running | Stealth | Stealth |
+| Defense | Evasive | Defensive | Balanced | Standard | Defensive |
+| Attack | Intercept | Aggressive | Max power | Full picture | Offensive |
+| Sprint | Intercept / speed | Defensive | Max power | Standard | Standard |
+
+The interesting conflicts appear *between* postures. Cold running Engineering with Aggressive Tactical starves the capacitors. Full picture Sensors with Stealth EW is contradictory, and the officers will say so in their reports. Mixed postures are allowed. The cost is friction, and the reports surface it.
+
+**Implementation note:** postures are data: an ordered list of `(condition, order, param)` rules evaluated against **station knowledge only**. New postures can be added without code changes, and modders can write their own.
+
+---
+
+## 5. Simulation models
+
+Everything lives in `internal/sim`, with no UI dependencies, and is deterministic given a seed. Each tick is integrated as 20 substeps of 0.5 s with RK4.
+
+### 5.1 Ship state (ODE)
+
+State vector: `[x, y, vx, vy, θ, m_fuel, T_coolant, P_e, E_cap]`
+
+| Equation | Model |
+|---|---|
+| `dr/dt = v` | Kinematics |
+| `dv/dt = (F_main·ĥ + F_lat·n̂) / m + Σ g_i(r)` | Thrust along heading; lateral jinks when evasive; gravity from scenario bodies (§5.7) |
+| `dθ/dt = clamp(k·wrap(θ* − θ), ±ω_max)` | Rate-limited turn |
+| `dm/dt = −|F| / (Isp·g₀)` | Rocket equation; Δv = Isp·g₀·ln(m/m_dry) |
+| `dP_e/dt = (s·P_max·η_reactor − P_e) / τ` | First-order reactor response |
+| `C·dT/dt = P_e/ε + Q_drive − εσA(T⁴ − T_bg⁴)` | Lumped coolant loop, Stefan–Boltzmann rejection |
+| `dE/dt = P_charge·sat − λE` | Capacitor bank with leakage |
+
+Starting constants: m_dry 2,000 t, fuel 150 t, thrust 4 MN (~0.19 g), Isp 3,000 s, P_max 500 MWe at 35% efficiency, C = 2.5×10⁸ J/K, radiators 20,000 m² deployed vs 1,500 m² stowed.
+
+Design targets these produce:
+- Reactor at 40% with radiators **deployed** gives an equilibrium of ~865 K (safe).
+- The same reactor with radiators **stowed** heads toward ~1,650 K and crosses critical (1,300 K) in ~30 ticks. **Running dark has a clock on it.**
+- Thresholds: 1,100 K warning; >1,300 K random subsystem degradation; 1,450 K auto-SCRAM (unless overridden); 1,700 K containment failure (game over).
+
+### 5.2 Power bus
+Loads: Life Support, Drive, Sensors, Weapons (charging + PD + FC radar), EW. Each has demand from its current state. Supply is P_e. Allocation follows Engineering's **priority order**. Each load gets a **satisfaction** in [0, 1] that scales its performance (thrust, sensor gain, charge rate, PD kill chance, jam power). Unsatisfied life support raises crew fatigue.
+
+### 5.3 Signatures and detection
+- **IR signature** = radiated heat (εσAT⁴) + plume (∝ throttle) + transients (coolant flush).
+- **EM signature** = baseline + active radar + FC radar + jamming (EMCON minimizes).
+- **Passive SNR** ∝ eff · (IR·G_ir + EM·G_em) / R².
+- **Active SNR** ∝ eff / (R⁴ · (1 + J)), where jamming noise J ∝ P_jam / R². This gives natural **burn-through** at short range.
+- P_detect = 1 − e^(−SNR/2). Measurement σ = R·k/√SNR (passive k ≈ 0.02, active k ≈ 0.001).
+- **Decoys** compete for each measurement in proportion to signature, so tracks can get seduced.
+
+Calibration targets: a cold, coasting ship is passively detected at ~150–200 km. A burning drive can be seen at ~3,000 km. Active radar works out to ~300 km, and jamming pushes that in to ~30 km.
+
+### 5.4 Tracking
+Per-axis constant-velocity Kalman filter (state `[p, v]`, process noise from assumed target acceleration). Tracks coast between measurements, and their covariance grows. Prediction includes **known gravity** from scenario bodies (it is charted), so only unmodelled thrust counts as process noise. A track is dropped when σ exceeds ~150 km. *(Track type already exists in `internal/sim/track.go`.)*
+
+### 5.5 Weapons
+- **Railgun:** time of flight from estimated range / slug speed (15 km/s). The aim point is the FC track extrapolated. The actual miss is the distance between the true target position (including its *real* acceleration and jinks) and the aim point, plus dispersion. A hit lands if the miss is less than the target's effective radius (larger with radiators deployed).
+- **Tactical's displayed Pk** = 1 − exp(−r² / 2σ²), with σ² = σ_pos² + (σ_vel·tof)² + (½·a_guess·tof²)² + dispersion². That is an *estimate*, and it can be optimistic.
+- **Missiles:** point masses with zero-effort-miss guidance and limited burn. Midcourse uses the launcher's coasted FC track, and the terminal seeker uses truth inside ~40 km. Hit detection uses closest approach within each substep. Point defense rolls a kill chance per substep inside 15 km.
+- **Damage:** hull points plus a random subsystem integrity hit. Integrity scales the subsystem's performance.
+
+### 5.6 Crew
+- **Fatigue** builds with alert level and life-support shortfall, and recovers at Green. Above a threshold, orders can *fumble* (+1 tick).
+- *(Later)* named officers with traits, skills, injuries.
+
+### 5.7 Gravity and mild orbital mechanics
+
+The game stays **2D**, with a light orbital layer:
+
+- **Bodies on rails.** A scenario may define a few gravitating bodies (a moon, a gas giant, a station). Each is either fixed or on a precomputed circular orbit. They are never integrated, so they stay cheap and predictable.
+- **Point-mass gravity on ships, missiles, and slugs:** `g_i(r) = −GM_i (r − r_i) / |r − r_i|³`, summed over bodies and integrated in the same RK4 step as thrust. Missile guidance also accounts for it.
+- **Orbital elements for Helm.** From specific energy `ε = v²/2 − GM/r` and angular momentum `h = r × v` relative to the dominant body: semi-major axis, eccentricity, periapsis/apoapsis, period, or "escape trajectory" when ε ≥ 0. Shown in `show orbit` and used by `helm periapsis` and Helm's advice ("Periapsis 180 km below the surface: impact in 22 ticks").
+- **Trajectory projection.** `project trajectory` integrates our ballistic path forward (no thrust) and draws it on the plot. Officers use the same projection for CPA and collision warnings.
+- **Line-of-sight occlusion.** Bodies block sensors: if the line between two objects crosses a body's radius, there is no detection, no radar, and no jamming. Hiding behind a moon is a real tactic, and it costs trajectory and time.
+- **Collision.** Crossing a body's radius destroys the ship (a defeat condition).
+
+Scale targets for "mild": gravity is small next to the drive (a small moon at a few thousand km gives ~0.1–0.5 m/s², versus ~1.9 m/s² for the drive). Orbital periods are hundreds of ticks, so within one scenario orbits **bend** trajectories without dominating them. Example: a moon-class body (GM ≈ 4.9×10¹² m³/s²) at r = 2,000 km gives v_circ ≈ 1.6 km/s and a period of ≈ 800 ticks.
+
+---
+
+## 6. Scenarios
+
+**One-off scenarios only** for now; there is no campaign or persistence between missions. Scenarios are data-driven definitions: briefing, time limit, initial world, objectives, and enemy doctrine. Each scenario starts from a seed, so it can be replayed and shared ("seed 4417 is brutal").
+
+**MVP scenario, "Picket Duty":** An unknown contact is coasting dark toward your patrol beacon. Hold within 500 km of the beacon until relief arrives (T+90), or neutralize the contact.
+- Win: enemy destroyed / enemy withdraws beyond 500 km / relief arrives.
+- Lose: hull 0 / containment failure / collision with a body / outside the patrol zone for more than 5 ticks.
+
+The enemy runs the **same ship model** with a simple doctrine state machine (search, engage, withdraw). It has its own sensors and tracks on *us*, so our signature management really matters.
+
+Scenarios can define gravitating bodies (§5.7). Picket Duty takes place near a small moon: the beacon sits in a slow orbit, the contact's approach curves, and the moon offers a place to hide from sensors at the cost of a more complicated trajectory.
+
+Future one-off scenarios: escort, blockade run, search-and-rescue in a debris field, gravity-well slingshot, and multi-contact fleet actions.
+
+---
+
+## 7. Interface: the bridge shell
+
+The game is played by **typing commands** into a shell-like prompt, the way you would operate a real ship's console. The screen gives you context, and the shell is how you act.
+
+### 7.1 Principles
+
+- **One shell, one grammar, everywhere.** A small set of **global commands** works at every station. Each **role adds its own command set**, and the role you are playing defines exactly what you can do.
+- **Your role is your permission set.** Typing a command that belongs to another station doesn't fail silently. It tells you who owns it and how to get it done (e.g. as captain, order that officer).
+- **Typing never advances time; only time commands do.** You can read, query panels, plan and check costs freely. The clock moves only with `wait` / `next`. Orders that take ticks (including the captain's own queries) start immediately but only progress when time advances (D10).
+- **Every order shows its cost before it runs.** Durations, power and heat effects are previewable, so decisions are informed.
+- **Commands are the single source of action.** Shell commands, officer doctrine, and (later) network players all produce the same `Order` objects (§8). The shell is a thin, testable layer.
+
+### 7.2 Screen layout
+
+```
+┌ STAR BRIDGE ◆ ISV Meridian ◆ PICKET DUTY ◆ T+014/090 ◆ ALERT YELLOW ◆ WEAPONS HOLD ┐
+├──────────────────────── dashboard (role) ──────────────┬──── pinned panel ─────────┤
+│ HELM  T+13 ● Holding station. CPA 41 km in 9t           │       ·  ·  ·             │
+│       ↳ Recommend: posture evasive if contact closes     │    ·    ◇±12km   ·         │
+│ ENG   T+14 ▲ Coolant 1,120 K, +18 K/t, critical in 10t   │   ·      ▲       ·        │
+│       ↳ Recommend: deploy radiators                      │       ·  ·  ·  (T+12)     │
+│ EW    T+11 ▲ Deploying radiators would make IR ×13       │ crew: HELM hold · idle    │
+│       ↳ Recommend: stay stowed                           │       ENG  bal  · 2t left │
+├────────────────────────── output ─────────────────────────────────────────────────┤
+│ CAPT T+014> ask eng ticks-to-critical reactor=80                                   │
+│   [captain busy 1t] ENG: "At 80% reactor, critical in about 5 ticks (±1)."        │
+│ CAPT T+015> order eng radiators deploy                                             │
+│   ENG acknowledges: deploying radiators (2t). EW objects: IR signature ×13.       │
+├────────────────────────────────────────────────────────────────────────────────────┤
+│ CAPT T+015> post|ure  eng  ‹balanced|maxpower|cold|damage›        captain: idle    │
+└────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Header:** ship, scenario, mission clock, alert, ROE.
+- **Dashboard:** the default summary for your role. For the captain that is the report board; for a station it is a compact version of its console (§4.2–4.6). You can replace or rearrange it with `pin` / `unpin`.
+- **Output:** scrollback of command results, officer replies, and events (filterable with `log`).
+- **Prompt:** `ROLE T+NNN>`. As you type, inline hints show the argument grammar, valid values, and the **cost** of the command.
+
+### 7.3 Grammar
+
+```
+command   := verb { arg } { --flag[=value] }
+          |  "@" station ( command )          # route a command to another station (captain)
+line      := command { ";" command }           # queue several commands in order
+```
+
+- **Verbs and arguments** are lowercase words with unique-prefix abbreviation (`rad dep` = `radiators deploy`). Numbers take optional units (`range 50km`, `heading 090`, `reactor 80%`).
+- **Key-value arguments** for queries: `ask eng ticks-to-critical reactor=80`.
+- **`;` queues commands.** Each station (including the captain) keeps an **order queue of up to 3 orders**: queued orders start in sequence as the station becomes free. `cancel` clears the queue.
+- **`@station`** is shorthand for `order station …` (captain only): `@eng reactor 60` = `order eng reactor 60`.
+- **Preview:** append `?` to any command to see its cost and effects without executing it: `fire 2 ?` → "1t · −1.0 GJ caps · est Pk 41% each · +0.8 K coolant · requires WEAPONS FREE (currently HOLD)".
+- **Aliases** for repeated sequences: `alias quiet = @eng posture cold; @ew emcon on; @sens posture stealth`.
+
+### 7.4 Global commands (every role)
+
+| Command | Time cost | Purpose |
+|---|---|---|
+| `help [cmd]`, `?` | free | Commands available to your role; detailed help per command |
+| `whoami` | free | Your role, authority, and current busy/queue state |
+| `status` | free | Your role's summary (for captain: the report board as of last reports) |
+| `show <panel>` | free | Print a panel from **your role's** knowledge into the output (e.g. `show plot`, `show power`) |
+| `pin <panel>` / `unpin <panel>` | free | Keep a panel on the dashboard |
+| `log [station] [--level=warn] [-n N]` | free | Filter the event log |
+| `history` | free | Command history (also ↑/↓ at the prompt) |
+| `queue` / `cancel [all]` | free | Inspect or clear your order queue / current order |
+| `wait [N]` | advances N ticks (default 1) | Advance the clock |
+| `next [--max=N]` | advances until an event | Stop when a station becomes free, a warning fires, or N ticks pass |
+| `alias`, `unalias` | free | Command macros |
+| `brief` | free | Re-read the scenario briefing and objectives |
+| `clear` | free | Clear output |
+| `quit` / `exit` | free | Leave the game (with confirmation) |
+
+### 7.5 Role command sets
+
+Every role command is either an **order** (uses your busy slot for its duration) or a **view** (free, only shows your own knowledge). The commands below map 1:1 to the orders in §4.
+
+**Captain**
+
+| Command | Ticks | Notes |
+|---|---|---|
+| `order <station> <command…>` / `@station …` | 1 + station's duration | Routes any station command; overrides that officer's doctrine for this order |
+| `posture <station> <name>` | 1 | Set an officer's doctrine (§4.7) |
+| `posture ship <silent\|defense\|attack\|sprint>` | 2 | Coordinated ship-wide posture |
+| `alert <green\|yellow\|red>` | 1 | |
+| `roe <hold\|free>` | 1 | |
+| `authorize override <on\|off>` | 1 | Engineering safety override |
+| `report [all]` | 1 | Status round: fresh reports from every station |
+| `ask <station> <topic> [k=v…]` | 1 | Targeted question; answer from station knowledge |
+| `briefing <station>` | 2 | Detailed briefing: key figures with trends, alternatives ranked with trade-offs |
+| `crosscheck <stA> <stB>` | 2 | Surface disagreement between stations' beliefs |
+
+`ask` topics are defined per station and tab-completable, e.g. `eng ticks-to-critical`, `eng power-margin`, `sens contact-class`, `sens track-confidence`, `tac pk range=50km`, `helm cpa`, `helm dv-to post`, `helm periapsis`, `ew detected-by`.
+
+**Helm:** `heading <deg>` · `throttle <0-100>` · `point <at|away> contact` · `point <prograde|retrograde|radial-in|radial-out>` · `evasive <on|off>` · views: `show nav`, `show plot`, `show orbit`, `cpa`, `dv`, `project trajectory [ticks=N]`
+**Tactical:** `charge <on|off>` · `fire <1-4>` · `launch <1-2>` · `lock` / `unlock` · `pd <on|off>` · views: `show weapons`, `pk [range=…]`
+**Engineering:** `reactor <0-100|120>` · `radiators <deploy|stow>` · `flush` · `priority <load…>` · `repair <subsystem>` · `restart reactor` · views: `show power`, `show thermal`, `show damage`, `project heat [ticks=N] [reactor=…]`
+**Sensors:** `scan` · `active <on|off>` · `handoff tac` · `analyze contact` · views: `show contacts`, `show track`
+**EW:** `jam <on|off>` · `eccm <on|off>` · `emcon <on|off>` · `decoy [n]` · `analyze signals` · views: `show signature`, `show emissions`
+
+Officers acting under doctrine issue these same commands, and their actions show in the log exactly as typed commands would (e.g. `ENG (cold) > radiators stow`). That makes the AI legible and teaches the command language.
+
+### 7.6 Authority and errors
+
+Every command declares which roles may use it. The shell checks, in order:
+1. **Known command?** If not: "Unknown command `radiator`. Did you mean `radiators`?"
+2. **Your role?** If the command belongs to another station: "`reactor` is an Engineering command. As captain: `@eng reactor 60`." If you are not the captain: "Not your station. Engineering owns `reactor`."
+3. **Authorization?** "`fire` requires WEAPONS FREE. Captain has set HOLD."
+4. **Preconditions?** "`fire`: no fire-control track. Ask Sensors for `handoff tac` or `lock`."
+5. **Busy?** The order is queued: "Queued behind `repair drive` (2t left). Position 1."
+
+Errors are themselves in-world. They teach the ship's chain of command and data flow.
+
+### 7.7 Quality of life
+
+- Tab completion for verbs, stations, enum values, panels, and `ask` topics; ↑/↓ history; `!!` repeats the last command.
+- Ghost-text hints with argument ranges and cost while typing.
+- `--json` flag on views (for scripting, testing, and future tooling).
+- Optional **hotkeys** for the most common time commands (`wait`, `next`) so turns stay quick; everything is still reachable by typing.
+- Scriptable: a scenario can be replayed headlessly from a seed plus a file of commands (`starbridge --seed 4417 --script run.txt`), used for tests and balance runs.
+
+### 7.8 Widgets
+
+Panels render with threshold-colored bar gauges, sparklines (`▁▂▃▄▅▆▇█`), a heading tape (HUD strip), a character-grid tactical plot with range rings and an uncertainty ring, a power table, and the report board. Colors encode status level (nominal / caution / warning / critical). Station consoles (§4.2–4.6) are made of these panels; the captain only sees panels built from reports. The `--truth` debug mode can show any panel from ground truth for development.
+
+---
+
+## 8. Architecture
+
+```
+cmd/starbridge/        main: flags (--seed, --scenario, --truth, --version)
+internal/sim/          physics: vec, RK4, ship ODE, power, thermal, detection,
+                       tracks (Kalman), missiles, decoys, railgun, world tick
+internal/game/         decision layer: stations, order defs (duration / checks /
+                       effects), order lifecycle, station knowledge, reports,
+                       queries & answers, doctrine/postures, alert / ROE,
+                       fatigue, enemy AI, scenarios, outcome checks, history
+internal/shell/        command language: lexer/parser, command registry
+                       (verbs, args, roles, cost, run), authority checks,
+                       completion, aliases, preview (`?`), scripted input
+internal/ui/           Bubble Tea model: header, dashboard, output, prompt;
+                       panel widgets
+docs/                  this document, model notes, scenario authoring guide
+```
+
+**Boundaries:**
+- `sim` knows nothing about stations or UI.
+- `game` owns *who knows what*. It builds station-scoped views and reports, and never hands truth to the UI.
+- `shell` turns text into `Order`s and view requests. It checks the player's role against each command's allowed roles, and never touches `sim` directly.
+- `ui` renders only what `game` exposes for the player's role.
+- Each command definition declares: name/aliases, allowed roles, argument spec (types, ranges, enums, units), kind (order or view), cost preview, and the `ActionDef` it produces. Officer doctrine emits the same commands, so AI actions read like typed commands in the log.
+- Orders are data (`ActionDef{Station, Name, Param, Duration(g,p), Check(g,p), OnStart, OnComplete, Fixed}`), so adding a capability means adding one definition. This also makes networked play and replays (seed + order log) straightforward.
+
+**Determinism:** a seeded PCG RNG plus an ordered order log gives exact replays. That is useful for bug reports and balance tests.
+
+**Testing:** unit tests for the models (RK4 accuracy, thermal equilibrium, rocket equation, Kalman convergence), game tests (durations, busy stations, auth checks), shell tests (parsing, abbreviations, role permissions, error messages), scripted replays (seed + command file), and headless "bot" playthroughs that check balance targets.
+
+---
+
+## 9. Distribution
+
+- `go install github.com/ashahide/star-bridge/cmd/starbridge@latest`
+- GoReleaser for tagged releases: Linux/macOS/Windows binaries, with version via ldflags.
+- GitHub Actions: `go vet`, `go test -race`, build matrix.
+- Pure Go, no cgo.
+
+---
+
+## 10. Roadmap
+
+| Milestone | Scope |
+|---|---|
+| **M0 Scaffold** | Module, CI, README, this doc, empty UI with header / output / prompt |
+| **M1 Physics core** | Ship ODE, power bus, thermal, detection, tracks, gravity bodies and occlusion, world tick, plus tests |
+| **M2 Decision layer + shell** | Orders, captain and station busy model and queues, advance modes, log, reports, queries; command parser, registry, role permissions, global commands, completion |
+| **M3 Crew doctrine** | Posture rule engine, default and optimized postures, ship-wide postures |
+| **M4 Playable slice** | Captain role end to end, station roles playable, Picket Duty, enemy AI, win/lose |
+| **M5 Balance** | Headless bot runs, tuning against the calibration targets above |
+| **M6 Depth** | Named officers and traits, more one-off scenarios, scenario authoring guide |
+| **M7 AI captain / multiplayer** | AI captain that gives orders to a human playing a station, then one player per station over the network |
+
+---
+
+## 11. Decisions log
+
+| # | Decision | Date |
+|---|---|---|
+| D1 | The captain never sees station consoles directly. The captain gets synthesized reports and recommendations, and querying an officer costs time | 2026-12-06 |
+| D2 | Stations act on their own under doctrine: a default posture plus a few optimized postures (defense, speed, stealth, …) that the captain sets | 2026-12-06 |
+| D3 | One-off scenarios only for now; no campaign | 2026-12-06 |
+| D4 | The game is played by typing commands in a shell-like prompt: global commands work everywhere, and each role has its own command set that limits what it can do | 2026-12-06 |
+| D5 | The player can pick any role (captain or a station). Captain is the primary experience; an AI captain for station roles comes later (M7) | 2026-12-06 |
+| D6 | Captain queries cost only the captain's time; they don't interrupt officers | 2026-12-06 |
+| D7 | Reports are honest: they carry real uncertainty, but officers never misreport | 2026-12-06 |
+| D8 | 2D simulation with mild orbital mechanics: bodies on rails, point-mass gravity, orbital elements, line-of-sight occlusion | 2026-12-06 |
+| D9 | Plain win/loss outcomes for now; no scoring | 2026-12-06 |
+| D10 | The clock only advances on explicit time commands (`wait`, `next`), even while the captain is busy | 2026-12-06 |
+| D11 | Each station (and the captain) has an order queue of up to 3 orders | 2026-12-06 |
+
+## 12. Open questions
+
+None right now. Add new questions here as they come up.

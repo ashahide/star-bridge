@@ -466,7 +466,7 @@ docs/                  this document, model notes, scenario authoring guide
 
 | Milestone | Scope |
 |---|---|
-| **M0 Scaffold** | Module, CI, README, this doc, empty UI with header / output / prompt |
+| **M0 Scaffold** ✅ | Module, CI, README, this doc, empty UI with header / output / prompt |
 | **M1 Physics core** | Ship ODE, power bus, thermal, detection, tracks, gravity bodies and occlusion, world tick, plus tests |
 | **M2 Decision layer + shell** | Orders, captain and station busy model and queues, advance modes, log, reports, queries; command parser, registry, role permissions, global commands, completion |
 | **M3 Crew doctrine** | Posture rule engine, default and optimized postures, ship-wide postures |

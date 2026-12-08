@@ -24,7 +24,18 @@ make test   # go test -race ./...
 make build
 ```
 
-CI checks formatting (on Linux), runs vet and the tests on Linux, macOS and Windows (with the race detector except on Windows), and builds the binary. Please keep pull requests focused, and include tests for new behavior.
+## CI/CD
+
+| Workflow | When | What |
+|---|---|---|
+| **CI** | every push to `main`/`develop` and every pull request | gofmt, `go mod tidy`, vet, staticcheck and the GoReleaser config; tests on Linux, macOS and Windows (race detector except on Windows) with a coverage summary; govulncheck; and the **wiki** pages built from the game, published when the change reaches `main` |
+| **CodeQL** | pushes, pull requests, and weekly | code scanning, under Security → Code scanning |
+| **Snapshot** | every push to `develop` | untagged binaries for every platform, in the run's artifacts |
+| **Release** | a `v*` tag pushed | tests, then binaries for every platform published as a GitHub release |
+
+Dependabot opens monthly updates for Go modules and Actions against `develop`.
+
+To release: merge `develop` into `main`, then tag `main` (`git tag -a v0.8.0 -m "..."` and push the tag). Please keep pull requests focused, and include tests for new behavior.
 
 ## Adding a command
 

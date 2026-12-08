@@ -1,9 +1,10 @@
 name: CI
 
 # Two levels:
-#   quick (pull requests into develop): lint, and tests on Linux
-#   full  (pull requests into main, pushes to main): tests on Linux, macOS
-#         and Windows, govulncheck, and the wiki (published from main)
+#   quick (pull requests into develop): lint, tests on Linux, govulncheck
+#   full  (pull requests into main, pushes to main): the quick checks plus
+#         tests on macOS and Windows, and the wiki (published from main)
+# CodeQL runs on both (codeql.yml).
 
 on:
   push:
@@ -88,7 +89,6 @@ jobs:
 
   vulncheck:
     name: Vulnerabilities
-    if: github.ref == 'refs/heads/main' || github.base_ref == 'main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: golang/govulncheck-action@v1

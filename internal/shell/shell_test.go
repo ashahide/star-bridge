@@ -501,3 +501,23 @@ func TestXOOptionsFromShell(t *testing.T) {
 		t.Errorf("forecast:\n%s", out)
 	}
 }
+
+func TestStandingLinksFromShell(t *testing.T) {
+	s := newTest(game.Captain)
+	if e := firstError(s.Exec("link sensors > tactical")); e != "" {
+		t.Fatalf("link with spaces: %s", e)
+	}
+	s.Exec("x")
+	if out := text(s.Exec("links")); !strings.Contains(out, "sens > tac") {
+		t.Errorf("links:\n%s", out)
+	}
+	if e := firstError(s.Exec("link tac > sens")); e == "" {
+		t.Error("no such link should be refused")
+	}
+	if out := text(s.Exec("help link")); !strings.Contains(out, "STANDING LINKS") {
+		t.Errorf("help link:\n%s", out)
+	}
+	if e := firstError(s.Exec("unlink sens > tac")); e != "" {
+		t.Errorf("unlink: %s", e)
+	}
+}

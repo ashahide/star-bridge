@@ -169,6 +169,7 @@ type Order struct {
 	Def     *OrderDef
 	Args    []Value
 	Job     int  // job that issued it (Auto orders), 0 if none
+	Link    bool // issued because of a standing link
 	Station Role // who carries it out
 	Issued  int  // tick issued
 	Started int  // tick started (-1 while queued)
@@ -200,6 +201,7 @@ type station struct {
 	blocked string          // what doctrine wants but may not do
 	held    map[string]bool // settings fixed by direct order
 	cue     string          // last job cue given to a player manning it
+	linkCue string          // last standing-link cue given to that player
 }
 
 // duration computes an order's length in ticks at the current alert level.

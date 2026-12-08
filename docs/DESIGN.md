@@ -226,6 +226,23 @@ Two things answer "what will happen, and what should I do?":
 - **Forecast** (always on screen beside or under the report board; `forecast`/`fc`, pane-able): the end of the next tick, built only from our knowledge. An XO line says what happens if the captain does nothing; then threats (inbound missiles with arrival, the contact's projected range from Sensors' track, an enemy fire-control lock EW hears, predicted crossings of missile and gun ranges, closest approach); then each station's current or planned action tagged **YOU** (direct order), **JOB n** (an objective) or **AUTO** (posture); then our heat and guns.
 - **XO decision points.** The encounter has phases judged from our knowledge: SEARCH, CONTACT, CLOSING, ENGAGED, DAMAGED, WITHDRAWING. A move to a more serious phase is immediate; back down must hold 3 ticks. Each change is a warning (execute stops there) and the XO offers up to four options. Each option is the real commands it runs plus an expectation computed from our tracks (e.g. engage: "missiles inside 250 km in ~8 ticks; guns at Pk ≥ 40% inside ~65 km with a lock, steady"). Typing the number runs the commands and logs the expectation. Options already in effect are left out. Station players get the forecast, not the captain's options.
 
+
+### 4.10 Standing links
+
+Objectives link their stations only while the job runs. **Standing links** are wired by the captain (`link sens > tac`, 1 tick) and last until `unlink`, whatever the stations are doing:
+
+| Link | Kind | Effect |
+|---|---|---|
+| sens > tac | data | fire control gets Sensors' track every tick |
+| ew > sens | data | EW's bearings fused: passive sensitivity ×2 |
+| ew > helm | cue | Helm jinks when EW warns, stops when clear |
+| tac > helm | cue | Helm cuts the drive and stops jinking when Tactical is about to fire (a fire order pending, or a player at Tactical) |
+| eng > tac | cue | Engineering puts weapons first and covers their power |
+
+Each station can **feed one** station and **listen to one**, so links are choices: EW feeds Sensors (find them) or Helm (dodge); Helm listens to EW (dodge) or Tactical (shoot). A clashing link replaces the old one, with a note. Cue links add rules ahead of the receiving officer's posture (not while that officer works a job, whose rules already coordinate); their actions are tagged **LINK** in the forecast. A player manning a cued station gets "EW → you: …". The XO offers "Wire links" early in an encounter.
+
+Links are support, not action: alone they change little (nobody shoots without an attack job or a `fire` order); they pay off with manual orders, station players, and alongside jobs.
+
 ---
 
 ## 5. Simulation models
@@ -500,7 +517,7 @@ docs/                  this document, model notes, scenario authoring guide
 | **M4 Playable slice** ✅ | Captain role end to end, station roles playable, Picket Duty, enemy AI, win/lose |
 | **M5 Objectives** ✅ | Reactive postures; captain objectives as pipelines (find, attack, evade, hide); links between piped stations; station-to-station requests; Tab completion menu |
 | **M6 XO and forecast** ✅ | End-of-tick forecast from our own knowledge (stations tagged YOU / JOB n / AUTO; contact, missiles, crossings, heat); encounter phases; XO decision points with numbered options, real commands and predicted effects |
-| **M7 Standing links** | `link sens > tac`-style permanent data feeds the captain wires up, independent of objectives |
+| **M7 Standing links** ✅ | `link sens > tac`: five data and cue links the captain wires up, independent of objectives; one feed out and one in per station; LINK tag in the forecast; cues for station players; XO "Wire links" option |
 | **M8 Balance** | Headless bot runs, tuning against the calibration targets above |
 | **M9 Depth** | Named officers and traits, more one-off scenarios, scenario authoring guide |
 | **M10 AI captain / multiplayer** | AI captain that gives orders to a human playing a station, then one player per station over the network |
@@ -535,6 +552,7 @@ docs/                  this document, model notes, scenario authoring guide
 | D22 | The manual's numbers are generated from `sim.DefaultSpec()` and the sim constants (reference chapters), so they cannot drift from the game; every hand-written chapter ends with examples | 2026-12-06 |
 | D23 | Postures are reactive only; proactive work is captain objectives given as pipelines (`sens \| tac \| helm attack`). Piped stations link with real effects (FC feed, sensor fusion, steady platform, cued evasion). Firing while accelerating widens dispersion so Helm–Tactical coordination matters | 2026-12-06 |
 | D24 | The captain always sees an end-of-tick forecast built from our knowledge only, with every action tagged YOU / JOB n / AUTO, and the XO turns phase changes into numbered decisions whose options are real commands with predicted effects | 2026-12-06 |
+| D25 | Standing links are a constrained choice (one feed out, one in per station) and add cue rules ahead of postures but never override a job; they support action rather than replace it | 2026-12-08 |
 
 ## 12. Open questions
 

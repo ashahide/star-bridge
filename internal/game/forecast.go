@@ -17,6 +17,7 @@ import (
 const (
 	TagYou  = "YOU"  // a direct order (yours, or the captain's)
 	TagAuto = "AUTO" // an officer's posture
+	TagLink = "LINK" // a standing link's cue
 )
 
 // ForecastLine is one line of the forecast.
@@ -67,6 +68,13 @@ func (g *Game) outlook() string {
 	if len(jobs) > 0 {
 		running = "Running: " + strings.Join(jobs, ", ")
 	}
+	if len(g.links) > 0 {
+		var ln []string
+		for _, k := range g.links {
+			ln = append(ln, k.Name())
+		}
+		running += "; links " + strings.Join(ln, ", ")
+	}
 	attack := g.running("attack")
 	switch {
 	case attack != nil && !g.WeaponsFree:
@@ -93,6 +101,8 @@ func orderTag(o *Order) string {
 	switch {
 	case o.Job > 0:
 		return fmt.Sprintf("JOB %d", o.Job)
+	case o.Link:
+		return TagLink
 	case o.Auto:
 		return TagAuto
 	default:
@@ -140,8 +150,11 @@ func (g *Game) stationForecast(r Role) (ForecastLine, bool) {
 		return l, false // idle with nothing to do: not worth a line
 	}
 	l.Tag = TagAuto
-	if pl.Job != nil {
+	switch {
+	case pl.Job != nil:
 		l.Tag = fmt.Sprintf("JOB %d", pl.Job.ID)
+	case pl.LinkName != "":
+		l.Tag = TagLink
 	}
 	l.Text = fmt.Sprintf("will %s: %s", pl.Def.describe(pl.Args), pl.Rule.Why)
 	return l, true

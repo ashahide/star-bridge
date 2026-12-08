@@ -104,6 +104,7 @@ type Game struct {
 	nextJob int
 	ruleJob *Job // job whose rules are being evaluated (membership metrics)
 	xo      xoState
+	links   []*LinkKind // standing links
 
 	lastContact int // last tick Sensors held a contact
 	lastScan    int // last tick Sensors pulsed

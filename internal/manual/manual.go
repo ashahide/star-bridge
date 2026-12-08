@@ -48,6 +48,7 @@ func Chapters() []Chapter {
 		text("orbits", "Gravity and orbits", orbitsText),
 		text("console", "Using the console", consoleText),
 		text("panes", "Panes", panesText),
+		Chapter{Slug: "fleets", Title: "Reference: fleets", Lines: refFleets},
 		Chapter{Slug: "ref-ship", Title: "Reference: ship specification", Lines: refShip},
 		Chapter{Slug: "ref-physics", Title: "Reference: constants and formulas", Lines: refPhysics},
 		Chapter{Slug: "ref-doctrine", Title: "Reference: doctrine metrics", Lines: refMetrics},

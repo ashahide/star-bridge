@@ -64,10 +64,10 @@ var sandbox = &Scenario{
 	TimeUp: "Training run complete.",
 	Setup: func(g *Game) {
 		w := g.World
-		g.Ship = w.AddShip(sim.NewShip("ISV Meridian", sim.DefaultSpec()))
+		g.Ship = w.AddShip(sim.NewShip(PlayerShipName(g.Seed), sim.DefaultSpec()))
 		g.Ship.Heading, g.Ship.TargetHeading = math.Pi/2, math.Pi/2
 
-		raider := w.AddShip(sim.NewShip("Raider", sim.DefaultSpec()))
+		raider := w.AddShip(sim.NewShip(EnemyShipName(g.Seed), sim.DefaultSpec()))
 		// Coasting dark on a pass that misses us by ~40 km, CPA around T+45.
 		raider.Pos = sim.V(180e3, 240e3)
 		raider.Vel = sim.V(40e3, 0).Sub(raider.Pos).Norm().Scale(650)
@@ -112,7 +112,7 @@ var picketDuty = &Scenario{
 		phase := w.Rng.Float64() * 2 * math.Pi
 		g.Beacon = &sim.Body{Name: "Beacon 7", OrbitRadius: orbitR, Phase0: phase, Rate: sim.CircularRate(moon.GM, orbitR)}
 
-		me := w.AddShip(sim.NewShip("ISV Meridian", sim.DefaultSpec()))
+		me := w.AddShip(sim.NewShip(PlayerShipName(g.Seed), sim.DefaultSpec()))
 		g.Ship = me
 		me.Pos, me.Vel = g.Beacon.PosAt(0), g.Beacon.VelAt(0)
 		me.Heading = me.Vel.Angle()
@@ -125,7 +125,7 @@ var picketDuty = &Scenario{
 		start := g.Beacon.PosAt(0).Add(dir.Scale(430e3))
 		arrive := 55 * sim.Dt
 		aim := g.Beacon.PosAt(arrive).Add(dir.Perp().Scale((w.Rng.Float64()*2 - 1) * 40e3))
-		raider := w.AddShip(sim.NewShip("Raider", sim.DefaultSpec()))
+		raider := w.AddShip(sim.NewShip(EnemyShipName(g.Seed), sim.DefaultSpec()))
 		raider.Pos = start
 		// Straight-line aim, corrected for the moon's pull over the approach.
 		grav := sim.GravityAt(w.Bodies, start, 0)

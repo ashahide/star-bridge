@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="872" height="640" viewBox="0 0 872 640" role="img" aria-label="starbridge · manual xo">
+<style>text{font-family:ui-monospace, &#34;JetBrains Mono&#34;, &#34;Cascadia Mono&#34;, &#34;DejaVu Sans Mono&#34;, Menlo, Consolas, monospace;font-size:14px;white-space:pre;dominant-baseline:text-before-edge}</style>
+<rect width="872" height="640" rx="10" fill="#0a0f1e" stroke="#2f6f8f" stroke-width="1.5"/>
+<path d="M0 10a10 10 0 0 1 10-10h852a10 10 0 0 1 10 10v20h-872z" fill="#13203d"/>
+<circle cx="20" cy="15" r="6" fill="#ff6e6e"/>
+<circle cx="40" cy="15" r="6" fill="#ffb454"/>
+<circle cx="60" cy="15" r="6" fill="#8bd17c"/>
+<text x="436" y="7" fill="#4f5b85" text-anchor="middle">starbridge · manual xo</text>
+<rect x="16.0" y="46.0" width="143.3" height="17.5" fill="#5fd7ff"/>
+<rect x="158.8" y="46.0" width="697.7" height="17.5" fill="#13203d"/>
+<text x="24.4" y="46.0" fill="#0a0f1e" textLength="126.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">◢ STAR BRIDGE ◣</text>
+<text x="175.6" y="46.0" fill="#5fd7ff" textLength="109.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">SHIP&#39;S MANUAL</text>
+<text x="16.0" y="63.0" fill="#2f6f8f" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╭─◆</text>
+<text x="49.6" y="63.0" fill="#ffb454" textLength="344.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">6/31 THE XO AND THE FORECAST · 1–29 of 54</text>
+<text x="402.4" y="63.0" fill="#2f6f8f" textLength="453.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">─────────────────────────────────────────────────────╮</text>
+<text x="16.0" y="80.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="80.0" fill="#ffb454" textLength="252.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">TWO QUESTIONS, ALWAYS ANSWERED</text>
+<text x="847.6" y="80.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="97.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="97.0" fill="#c8d3f5" textLength="562.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&#34;What will happen if I do nothing?&#34; and &#34;what should I decide now?&#34;</text>
+<text x="847.6" y="97.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="114.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="847.6" y="114.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="131.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="131.0" fill="#ffb454" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">THE FORECAST</text>
+<text x="847.6" y="131.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="148.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="148.0" fill="#c8d3f5" textLength="571.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Beside (wide consoles) or under (tall consoles) the report board; on</text>
+<text x="847.6" y="148.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="165.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="165.0" fill="#c8d3f5" textLength="604.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">small consoles Ctrl+F swaps it in. Also  forecast  (fc) and  pane 2 fc .</text>
+<text x="847.6" y="165.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="182.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="182.0" fill="#c8d3f5" textLength="596.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">It shows the END OF THE NEXT TICK, built only from what the ship knows:</text>
+<text x="847.6" y="182.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="199.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="199.0" fill="#c8d3f5" textLength="604.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">our orders and officers&#39; plans, Sensors&#39; tracks, what EW hears. It never</text>
+<text x="847.6" y="199.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="216.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="216.0" fill="#c8d3f5" textLength="512.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">knows what the enemy will actually do; it projects its track.</text>
+<text x="847.6" y="216.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="233.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="233.0" fill="#c8d3f5" textLength="520.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">XO    Running: attack (job 2). Tactical fires at Pk ≥ 40%; ...</text>
+<text x="847.6" y="233.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="250.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="250.0" fill="#c8d3f5" textLength="604.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">MSL   2 missile(s) inbound, nearest 120 km, impact in ~1 tick (PD armed)</text>
+<text x="847.6" y="250.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="267.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="267.0" fill="#c8d3f5" textLength="411.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">C1    ~231 km next tick (closing 796 m/s; ±143 m)</text>
+<text x="847.6" y="267.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="284.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="284.0" fill="#c8d3f5" textLength="394.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">C1    inside 150 km (railgun range) in ~4 ticks</text>
+<text x="847.6" y="284.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="301.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="301.0" fill="#c8d3f5" textLength="546.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">YOU     TAC  idle; job 2 wants fire 2 → steady platform, Pk ≥ 40%</text>
+<text x="847.6" y="301.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="318.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="318.0" fill="#c8d3f5" textLength="428.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">JOB 2   HELM will point at: closing to firing range</text>
+<text x="847.6" y="318.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="335.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="335.0" fill="#c8d3f5" textLength="403.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">AUTO    ENG  will radiators deploy: coolant high</text>
+<text x="847.6" y="335.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="352.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="352.0" fill="#c8d3f5" textLength="436.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">SHIP  coolant 1041 → 1060 K; heat damage in ~9 ticks</text>
+<text x="847.6" y="352.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="369.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="369.0" fill="#c8d3f5" textLength="327.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">The TAG says who is behind each action:</text>
+<text x="847.6" y="369.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="386.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="386.0" fill="#c8d3f5" textLength="487.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">YOU     a direct order (yours, or one the captain relayed)</text>
+<text x="847.6" y="386.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="403.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="403.0" fill="#c8d3f5" textLength="411.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">JOB n   an objective you gave (manual objectives)</text>
+<text x="847.6" y="403.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="420.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="420.0" fill="#c8d3f5" textLength="369.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">LINK    a standing link&#39;s cue (manual links)</text>
+<text x="847.6" y="420.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="437.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="437.0" fill="#c8d3f5" textLength="520.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">AUTO    an officer reacting on their posture (manual doctrine)</text>
+<text x="847.6" y="437.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="454.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="454.0" fill="#c8d3f5" textLength="512.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">The first line (XO) is the plain answer to &#34;if I do nothing&#34;.</text>
+<text x="847.6" y="454.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="471.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="847.6" y="471.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="488.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="488.0" fill="#ffb454" textLength="50.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">PHASES</text>
+<text x="847.6" y="488.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="505.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="505.0" fill="#c8d3f5" textLength="336.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">The XO reads the fight from our sensors:</text>
+<text x="847.6" y="505.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="522.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="522.0" fill="#c8d3f5" textLength="235.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">SEARCH       no contact held</text>
+<text x="847.6" y="522.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="539.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="539.0" fill="#c8d3f5" textLength="310.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">CONTACT      a contact, still far off</text>
+<text x="847.6" y="539.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="556.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="49.6" y="556.0" fill="#c8d3f5" textLength="504.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">CLOSING      inside ~320 km, or about to reach missile range</text>
+<text x="847.6" y="556.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="573.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="847.6" y="573.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="590.0" fill="#2f6f8f" textLength="840.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╰──────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="24.4" y="607.0" fill="#4f5b85" textLength="478.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">↑↓ PgUp/PgDn scroll · ←→ chapter · t contents · Esc close</text>
+</svg>

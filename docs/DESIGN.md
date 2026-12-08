@@ -327,7 +327,7 @@ Scale targets for "mild": gravity is small next to the drive (a small moon at a 
 
 **One-off scenarios only** for now; there is no campaign or persistence between missions. Scenarios are data-driven definitions: briefing, time limit, initial world, objectives, and enemy doctrine. Each scenario starts from a seed, so it can be replayed and shared ("seed 4417 is brutal").
 
-Two scenarios exist: **Sandbox**, a training run where the contact does not fight back (the default for `--scenario`), and **Picket Duty**, the real mission (what the title menu's New game plays).
+Two scenarios exist: **Sandbox**, a training run where the contact does not fight back, and **Picket Duty**, the real mission (the default).
 
 **Picket Duty:** An unknown contact is coasting dark toward your patrol beacon. Hold within 500 km of the beacon until relief arrives (T+90), or neutralize the contact.
 - Win: enemy destroyed / enemy withdraws beyond 500 km / relief arrives.

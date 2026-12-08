@@ -524,7 +524,7 @@ buys time, but the flare is as bright as a burn for a moment.
 
 EXAMPLES
   ask eng ticks-to-critical radiators=stow            how long can we hide?
-  ask eng ticks-to-critical reactor=25 radiators=stow and at minimum power?
+  ask eng ticks-to-critical reactor=25 radiators=stow  and at minimum power?
   @eng radiators stow; @eng reactor 25                go dark
   ENG ⟫ show thermal      the projection line counts down to critical`
 

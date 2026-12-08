@@ -213,7 +213,7 @@ func (s *Shell) notFound(word string, r game.Role) error {
 		}
 		if r == game.Captain {
 			at := strings.ToLower(owners[0].owner().Short())
-			return fmt.Errorf("'%s' is %s command. As captain: @%s %s ...", word, article(strings.Join(who, " or ")), at, word)
+			return fmt.Errorf("'%s' is %s command. As captain: @%s %s <args>", word, article(strings.Join(who, " or ")), at, word)
 		}
 		return fmt.Errorf("not your station: %s owns '%s'", strings.Join(who, " and "), word)
 	}

@@ -1,0 +1,52 @@
+name: Edge build
+
+# Every push to main builds untagged binaries for every platform, so what is
+# on main can be tried before the next release is tagged. Download them from
+# the run's artifacts.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: true
+
+jobs:
+  snapshot:
+    name: Edge build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starbridge-edge-${{ github.sha }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+          retention-days: 14
+      - name: summary
+        run: |
+          {
+            echo "## ◆ Edge build from main"
+            echo
+            echo "Untagged binaries for \`${GITHUB_SHA::7}\` are in this run's **artifacts** (kept 14 days)."
+            echo
+            echo '```'
+            ls -1 dist/*.tar.gz dist/*.zip | xargs -n1 basename
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

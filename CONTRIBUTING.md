@@ -15,6 +15,17 @@ Thanks for your interest! The game is early, so the [design document](docs/DESIG
 - `develop` is where work comes together. Open pull requests against `develop`.
 - Name feature branches after what they do, e.g. `m8-balance` or `fix-pane-resize`.
 
+### Branch rules
+
+`main` and `develop` only change through pull requests, and a pull request can merge only when its required checks pass. Force-pushes and deletion are blocked. Maintainers (repository admins) can bypass in an emergency.
+
+| Branch | Required checks |
+|---|---|
+| `develop` | Lint · Test (ubuntu-latest) · Vulnerabilities · Analyze (Go) |
+| `main` | all of the above · Test (macos-latest) · Test (windows-latest) · Wiki |
+
+Release pull requests (`develop` → `main`) have their own template: `gh pr create --base main --head develop --template release.md`.
+
 ## Workflow
 
 ```sh
@@ -24,7 +35,21 @@ make test   # go test -race ./...
 make build
 ```
 
-CI checks formatting (on Linux), runs vet and the tests on Linux, macOS and Windows (with the race detector except on Windows), and builds the binary. Please keep pull requests focused, and include tests for new behavior.
+## CI/CD
+
+Checks get stricter on the way to `main`, and delivery only happens from `main`.
+
+| Workflow | When | What |
+|---|---|---|
+| **CI** (quick) | pull requests into `develop` | gofmt, `go mod tidy`, vet, staticcheck and the GoReleaser config; tests on Linux with a coverage summary; govulncheck |
+| **CI** (full) | pull requests into `main`, pushes to `main` | the quick checks, plus tests on macOS and Windows, and the **wiki** built from the game (published on `main`) |
+| **CodeQL** | pull requests into and pushes to `develop` and `main`, weekly | code scanning, under Security → Code scanning |
+| **Edge build** | pushes to `main` | untagged binaries for every platform, in the run's artifacts |
+| **Release** | a `v*` tag on a commit in `main` | tests, then binaries for every platform published as a GitHub release |
+
+Dependabot opens monthly updates for Go modules and Actions against `develop`.
+
+To release: merge `develop` into `main`, then tag `main` (`git tag -a v0.8.0 -m "..."` and push the tag).
 
 ## Adding a command
 

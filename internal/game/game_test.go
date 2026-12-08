@@ -237,7 +237,8 @@ func TestDeterministicReplay(t *testing.T) {
 		}
 		return b.String()
 	}
-	if run() != run() {
+	first, second := run(), run()
+	if first != second {
 		t.Fatal("same seed and orders gave different logs")
 	}
 }

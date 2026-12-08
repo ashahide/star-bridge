@@ -1,5 +1,9 @@
 name: Release
 
+# Pushing a version tag (v1.2.3) on a commit in main tests the tree, then
+# builds binaries for Linux, macOS and Windows and publishes them as a
+# GitHub release.
+
 on:
   push:
     tags: ["v*"]
@@ -8,16 +12,26 @@ permissions:
   contents: write
 
 jobs:
-  goreleaser:
+  release:
+    name: Release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: goreleaser/goreleaser-action@v6
+      - name: tag is on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Release tags must point at a commit on main. Merge develop into main first, then tag main."
+            exit 1
+          fi
+      - name: test
+        run: go test -race ./...
+      - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
           args: release --clean

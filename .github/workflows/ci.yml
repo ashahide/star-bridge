@@ -1,35 +1,137 @@
 name: CI
 
+# Two levels:
+#   quick (pull requests into develop): lint, tests on Linux, govulncheck
+#   full  (pull requests into main, pushes to main): the quick checks plus
+#         tests on macOS and Windows, and the wiki (published from main)
+# CodeQL runs on both (codeql.yml).
+
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: gofmt
-        if: runner.os == 'Linux'
         run: make fmt-check
-      - name: vet
+      - name: go mod tidy
+        run: go mod tidy -diff
+      - name: go vet
         run: go vet ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+      - name: goreleaser config
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: check
+
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.ref == 'refs/heads/main' || github.base_ref == 'main' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: test (race, coverage)
+        if: runner.os == 'Linux'
+        run: go test -race -coverprofile=coverage.out ./...
       - name: test (race)
-        if: runner.os != 'Windows'
+        if: runner.os == 'macOS'
         run: go test -race ./...
       - name: test
         if: runner.os == 'Windows'
         run: go test ./...
       - name: build
         run: go build ./cmd/starbridge
+      - name: smoke test
+        run: go run ./cmd/starbridge --version
+      - name: coverage summary
+        if: runner.os == 'Linux'
+        run: |
+          {
+            echo "## ◆ Coverage"
+            echo
+            echo '| Package | Coverage |'
+            echo '|---|---|'
+            go test -cover ./... 2>/dev/null | awk '/coverage:/ {sub("github.com/ashahide/star-bridge/","",$2); for(i=1;i<=NF;i++) if($i=="coverage:") print "| `"$2"` | "$(i+1)" |"}'
+            echo
+            echo "**Total:** $(go tool cover -func=coverage.out | awk '/^total:/ {print $3}')"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: upload coverage
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.out
+          retention-days: 14
+
+  vulncheck:
+    name: Vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: golang/govulncheck-action@v1
+        with:
+          go-version-file: go.mod
+          go-package: ./...
+
+  wiki:
+    name: Wiki
+    # Builds the wiki pages (the game's menu, New game screen and manual,
+    # copied from the game) on the way to main; on main, publishes them.
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: check out the wiki
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/wiki"
+      - name: build the pages
+        run: make wiki WIKI="$RUNNER_TEMP/wiki"
+      - name: publish (main only)
+        working-directory: ${{ runner.temp }}/wiki
+        run: |
+          git add -A
+          changed=$(git diff --cached --name-only | wc -l)
+          echo "## ◆ Wiki" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$changed" -eq 0 ]; then
+            echo "Pages built; the wiki is already up to date." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" != "push" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Pages built; $changed page(s) will change when this reaches main:" >> "$GITHUB_STEP_SUMMARY"
+            git diff --cached --name-only | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Regenerate wiki from ${GITHUB_SHA::7}"
+          git push
+          echo "Published $changed page(s) from \`${GITHUB_SHA::7}\`." >> "$GITHUB_STEP_SUMMARY"

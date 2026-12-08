@@ -94,7 +94,24 @@ func wikiHome(chapters []manual.Chapter) string {
 	for _, s := range game.Scenarios() {
 		fmt.Fprintf(&b, "#### %s · `--scenario %s`\n\n%s Time limit: %d ticks.\n\n", s.Title, s.Slug, s.Summary, s.TickLimit)
 		if len(s.Briefing) > 0 {
-			b.WriteString("```text\n" + strings.Join(s.Briefing, "\n") + "\n```\n\n")
+			// The briefing as prose, with its Win/Lose lines kept apart.
+			var para []string
+			for _, l := range s.Briefing {
+				if strings.HasPrefix(l, "Win:") || strings.HasPrefix(l, "Lose:") {
+					if len(para) > 0 {
+						b.WriteString("> " + strings.Join(para, " ") + "\n>\n")
+						para = nil
+					}
+					w, rest, _ := strings.Cut(l, ":")
+					b.WriteString("> **" + w + ":**" + rest + "<br>\n")
+					continue
+				}
+				para = append(para, strings.TrimSpace(l))
+			}
+			if len(para) > 0 {
+				b.WriteString("> " + strings.Join(para, " ") + "\n")
+			}
+			b.WriteString("\n")
 		}
 	}
 	b.WriteString("### Roles\n\n| Role | `--role` | |\n|---|---|---|\n")
@@ -163,33 +180,12 @@ func isHeading(l string) bool {
 	return l != "" && l == strings.ToUpper(l) && strings.ContainsAny(l, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 }
 
-// wikiChapter copies a chapter: its ALL-CAPS headings become headings and
-// everything else is kept exactly as the game prints it.
+// wikiChapter copies a chapter, converted from the manual's plain-text
+// conventions to Markdown (wikimd_test.go).
 func wikiChapter(c manual.Chapter, i int, all []manual.Chapter) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "> **Chapter %d of %d** · in game: `manual %s`\n\n", i+1, len(all), c.Slug)
-	var block []string
-	flush := func() {
-		for len(block) > 0 && strings.TrimSpace(block[len(block)-1]) == "" {
-			block = block[:len(block)-1]
-		}
-		for len(block) > 0 && strings.TrimSpace(block[0]) == "" {
-			block = block[1:]
-		}
-		if len(block) > 0 {
-			b.WriteString("```text\n" + strings.Join(block, "\n") + "\n```\n\n")
-		}
-		block = nil
-	}
-	for _, l := range c.Lines() {
-		if isHeading(l) {
-			flush()
-			fmt.Fprintf(&b, "### ◆ %s\n\n", l)
-			continue
-		}
-		block = append(block, l)
-	}
-	flush()
+	b.WriteString(toMarkdown(c.Lines()))
 	nav := []string{}
 	if i > 0 {
 		nav = append(nav, "← "+pageLink(all[i-1]))

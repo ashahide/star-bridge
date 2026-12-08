@@ -6,7 +6,7 @@ import "github.com/ashahide/star-bridge/internal/game"
 // Keep lines under ~78 columns so they fit the reader at 80+ columns.
 
 const quickstart = `
-You are on the bridge of a frigate. Time stands still until you move it.
+You have the bridge of a UEN frigate. Time stands still until you move it.
 Typing, reading, previewing and asking for help never cost time.
 
 THE FIVE COMMANDS TO LEARN FIRST
@@ -175,9 +175,10 @@ EXAMPLES
 
 const enemyText = `
 THE ENEMY
-The raider is a frigate like ours with the same physics and its own
-sensors. It knows only what its sensors tell it: our heat, our drive
-plume and our radar give us away. It runs a simple doctrine:
+The raider is a Hornet-class frigate, a match for our Justiciar with the
+same physics and its own sensors (see  manual fleets ). It knows only what
+its sensors tell it: our heat, our drive plume and our radar give us away.
+It runs a simple doctrine:
   SEARCH    coast dark (radiators stowed, reactor 30%) toward the beacon
   ENGAGE    once its track on us is better than ±20 km inside 300 km:
             hand off to fire control, lock FC radar inside 220 km,
@@ -524,7 +525,7 @@ buys time, but the flare is as bright as a burn for a moment.
 
 EXAMPLES
   ask eng ticks-to-critical radiators=stow            how long can we hide?
-  ask eng ticks-to-critical reactor=25 radiators=stow and at minimum power?
+  ask eng ticks-to-critical reactor=25 radiators=stow  and at minimum power?
   @eng radiators stow; @eng reactor 25                go dark
   ENG ⟫ show thermal      the projection line counts down to critical`
 

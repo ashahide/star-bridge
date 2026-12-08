@@ -26,7 +26,8 @@ func refShip() []string {
 	flow := sp.MaxThrust / (sp.Isp * sim.G0)
 	m, d := sp.Missile, sp.Decoy
 	return []string{
-		"The frigate class: ours, and the raider's. Values from the game itself.",
+		fmt.Sprintf("Ours, a %s, and the raider's, a %s, share one", game.UEN.Frigate().Name+"-class", game.Hive.Frigate().Name+"-class"),
+		"frigate spec (see  manual fleets ). Values from the game itself.",
 		"",
 		"MASS AND DRIVE",
 		row("Dry mass", fmt.Sprintf("%.0f t", sp.DryMass/1e3), ""),
@@ -200,4 +201,78 @@ reads: if any missile is inbound and PD is not armed, arm PD.`)
 		out = append(out, fmt.Sprintf("  %-15s %s", m.Name, desc))
 	}
 	return out
+}
+
+// refFleets is the fleet catalog: both navies, their classes and how their
+// ships are named.
+func refFleets() []string {
+	out := []string{
+		"Who flies what. Every ship in the game today is a frigate on the spec in",
+		"the reference (see  manual ref-ship ). The other classes are the catalog",
+		"future missions draw on.",
+		"",
+	}
+	for _, f := range []game.Faction{game.UEN, game.Hive} {
+		title := "THE " + strings.ToUpper(f.Name)
+		if f.Prefix != "" {
+			title = strings.ToUpper(f.Name)
+		}
+		if f.Prefix != "" {
+			title += " (" + f.Prefix + ")"
+		}
+		out = append(out, title)
+		out = append(out, wrap(f.About, 76)...)
+		if f.Prefix != "" {
+			out = append(out, "Ships are named "+f.Prefix+" and a virtue or a word of exploration;",
+				"classes are named in Latin.")
+		} else {
+			out = append(out, "Ships go by class and hull number, e.g. "+game.EnemyShipName(1)+".")
+		}
+		out = append(out, "")
+		for _, c := range f.Classes {
+			out = append(out, fmt.Sprintf("  %-12s %-13s %s", c.Name, c.Type, c.Role))
+		}
+		out = append(out, "In service in the game today: the "+f.Frigate().Designation()+".", "",
+			"WHAT THE "+strings.ToUpper(kind(f))+" MEAN")
+		for _, c := range f.Classes {
+			out = append(out, fmt.Sprintf("  %-12s %s", c.Name, c.Meaning))
+		}
+		out = append(out, "")
+		if len(f.Names) > 0 {
+			out = append(out, "SHIP NAMES OF THE "+f.Prefix)
+			out = append(out, wrap(strings.Join(f.Names, ", ")+".", 76)...)
+			out = append(out, "Your ship is picked from these by the seed.", "")
+		}
+	}
+	return append(out,
+		"EXAMPLES",
+		"  status                    your ship's name heads the report",
+		"  ask sens contact-class    Sensors names the contact's class",
+		"  manual ref-ship           the frigate spec both navies fly",
+	)
+}
+
+// kind is what a faction's class names are.
+func kind(f game.Faction) string {
+	if f.Prefix != "" {
+		return "Latin names"
+	}
+	return "reporting names"
+}
+
+// wrap breaks s into lines of at most width runes.
+func wrap(s string, width int) []string {
+	var out []string
+	line := ""
+	for _, w := range strings.Fields(s) {
+		if line != "" && len([]rune(line))+1+len([]rune(w)) > width {
+			out = append(out, line)
+			line = ""
+		}
+		if line != "" {
+			line += " "
+		}
+		line += w
+	}
+	return append(out, line)
 }

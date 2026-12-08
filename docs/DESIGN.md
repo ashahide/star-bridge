@@ -335,6 +335,8 @@ Two scenarios exist: **Sandbox**, a training run where the contact does not figh
 
 The enemy runs the **same ship model** with a simple doctrine state machine (search, engage, withdraw). It has its own sensors and tracks on *us*, so our signature management really matters.
 
+**Fleets and names.** The player serves in the **United Earth Navy (UEN)**. Its ships are named "UEN" plus a formal word of courage or exploration (UEN Gallant, UEN Fortitude, UEN Expedition), and its classes take Latin names (Justiciar-class frigate, Custos-class corvette). The enemy is **the Hive**, an insect-like species known only through UEN intelligence: its classes carry insect reporting names (Hornet-class frigate, Locust-class corvette) and its ships go by class and hull number (Hornet 07). Both names come from the seed alone, without touching the simulation's random numbers, so a seed always gives the same ships and the same encounter. The catalog lives in `internal/game/fleets.go` and the manual's fleets chapter is generated from it. Only the frigates fly today; the other classes are there for future scenarios.
+
 Scenarios can define gravitating bodies (§5.7). Picket Duty takes place near a small moon: the beacon sits in a slow orbit, the contact's approach curves, and the moon offers a place to hide from sensors at the cost of a more complicated trajectory.
 
 **Current baseline (Picket Duty, weapons free, 40 seeds).** A captain who gives no orders survives to relief about half the time. `sens | tac | helm attack` wins ~37 of 40. Standing links alone change little; they pay off alongside jobs and manual fire orders. Tuning against targets is M8.
@@ -358,7 +360,7 @@ The game is played by **typing commands** into a shell-like prompt, the way you 
 ### 7.2 Screen layout
 
 ```
- ◢ STAR BRIDGE ◣   ISV Meridian · PICKET DUTY · T+014/090   ALERT YELLOW   WEAPONS FREE
+ ◢ STAR BRIDGE ◣   UEN Frontier · PICKET DUTY · T+014/090   ALERT YELLOW   WEAPONS FREE
 ╭─◆ STATION REPORTS ─────────────────────╮╭─◆ FORECAST · end of T+015 ───────────────╮
 │ HELM T+012 ● Heading 212, 1.40 km/s.   ││ XO   Running: attack (job 2). Tactical   │
 │ TAC  T+012 ● No fire-control track.    ││      fires at Pk ≥ 40%; ...              │
@@ -572,6 +574,7 @@ docs/                  this document
 | D23 | Postures are reactive only; proactive work is captain objectives given as pipelines (`sens \| tac \| helm attack`). Piped stations link with real effects (FC feed, sensor fusion, steady platform, cued evasion). Firing while accelerating widens dispersion so Helm–Tactical coordination matters | 2026-12-06 |
 | D24 | The captain always sees an end-of-tick forecast built from our knowledge only, with every action tagged YOU / JOB n / AUTO, and the XO turns phase changes into numbered decisions whose options are real commands with predicted effects | 2026-12-06 |
 | D25 | Standing links are a constrained choice (one feed out, one in per station) and add cue rules ahead of postures but never override a job; they support action rather than replace it | 2026-12-08 |
+| D26 | Naming schema: UEN ships are "UEN <virtue or word of exploration>" in Latin-named classes; Hive classes carry insect reporting names and its ships go by hull number. Names derive from the seed alone, so they never perturb the simulation | 2026-12-08 |
 
 ## 12. Open questions
 

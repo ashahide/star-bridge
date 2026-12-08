@@ -163,7 +163,7 @@ func captainOrders() {
 			}
 			g.logf(Captain, Info, "Captain: engineering safety override %s.", strings.ToUpper(o.Args[0].S))
 		},
-		Describe: func(v []Value) string { return "authorize override " + v[0].S },
+		Describe: func(v []Value) string { return "authorize " + v[0].S },
 	})
 	def(&OrderDef{
 		Verb: "report", Role: Captain, Captain: true, Base: 1, Summary: "Status round: fresh reports from every station",

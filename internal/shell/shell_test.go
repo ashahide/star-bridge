@@ -521,3 +521,18 @@ func TestStandingLinksFromShell(t *testing.T) {
 		t.Errorf("unlink: %s", e)
 	}
 }
+
+// An alias body may contain ; without quotes.
+func TestAliasWithSemicolons(t *testing.T) {
+	s := newTest(game.Captain)
+	s.Exec("alias dark = @eng radiators stow; @ew emcon on")
+	if exp := s.Aliases["dark"]; !strings.Contains(exp, "@ew emcon on") {
+		t.Fatalf("alias body: %q", exp)
+	}
+	if q := s.Game.Status(game.Captain); q.Current != nil {
+		t.Errorf("defining an alias should not run it")
+	}
+	if e := firstError(s.Exec("reactor 60")); !strings.Contains(e, "an Engineering command") {
+		t.Errorf("article: %s", e)
+	}
+}

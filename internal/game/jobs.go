@@ -138,7 +138,7 @@ var objectives = []*Objective{
 		Links: []string{
 			"sens → tac  Sensors' track feeds fire control every tick (no hand-offs)",
 			"helm + tac  Helm holds steady when Tactical has a shot; a burning or",
-			"            jinking ship shoots up to 4× wider",
+			"            jinking ship shoots about 5× wider",
 			"eng → tac   guns first on the power bus",
 		},
 	},

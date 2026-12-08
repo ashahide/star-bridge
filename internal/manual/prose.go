@@ -20,7 +20,7 @@ Press Tab at any point for a menu of what can come next.
 
 YOUR XO HELPS
 At each turn of the fight the XO stops time and offers numbered options:
-type 1, 2 or 3 to take one, or give your own orders. The FORECAST panel
+type an option's number to take it, or give your own orders. The FORECAST panel
 always shows what happens at the end of the next tick, and who is behind
 each action: YOU, a JOB you gave, or AUTO (an officer reacting).
 See  manual xo .
@@ -104,7 +104,7 @@ Tactical arms point defense, EW drops a decoy. Each hit costs 30% hull.
 6. THE GUN FIGHT
 The raider brakes to hold about 70 km away and fires when its Pk passes
 40%. EW calls its fire-control lock:  EW: fire-control lock on us from C1!
-Firing from a burning or jinking ship is up to 4× less accurate: that is
+Firing from a burning or jinking ship is about 5× less accurate: that is
 what Helm in the pipeline fixes. If the fight turns, switch objectives:
   ew | helm evade               jink on EW's warnings
   break all                     everyone back to their postures
@@ -117,7 +117,7 @@ job turns back at 450 km). The debrief at the end shows hits and damage.
 WHAT TO TRY NEXT TIME
   eng | ew | helm hide          go dark at the start, let it come to you
   sens | tac | helm | ew | eng attack     everyone on the kill
-  tac attack                    Tactical alone: no track, no steady ship`
+  task attack tac               Tactical alone: no track, no steady ship`
 
 const timeText = `
 TICKS
@@ -141,8 +141,10 @@ order costs the captain 1 tick before the station even hears it.
 WHEN ORDERS TAKE EFFECT
 Settings and switches act when the order STARTS: throttle, reactor,
 charge, pd, active, jam, eccm, emcon, fire, launch, decoy, flush, alert.
-Physical work acts when it COMPLETES: radiators, repair, restart, lock,
+Physical work acts when it COMPLETES: radiators, repair, restart,
 handoff, analyze, turns (heading/point).
+lock is both: the radar emits from its first tick, and the lock is
+acquired when it completes.
 
 FATIGUE
 Fatigue (0-100) rises 1/tick at RED, 0.3 at YELLOW, and recovers 0.8 at
@@ -215,7 +217,7 @@ Your own orders queue like anyone's, up to 3 behind the current one.
 
 AUTHORITY ONLY YOU HAVE
   roe hold|free         weapons may not / may fire and launch (@tac roe)
-  authorize override on Engineering may run the reactor up to 120% and
+  authorize on          Engineering may run the reactor up to 120% and
                         the SCRAM interlock is disabled (dangerous)
   alert green|yellow|red
 
@@ -563,7 +565,8 @@ Isp 3,000 s: about 1.86 m/s² full, 2.0 m/s² nearly empty.
 WHAT THAT MEANS
   19 m/s of speed change per tick at full throttle
   1.36 t of fuel per tick at full throttle (110 ticks per tank)
-  stopping from 700 m/s takes about 37 ticks and ~260 km
+  stopping from 700 m/s takes about 37 ticks and ~130 km (plus ~40 km
+  coasting while you flip)
   a 180° turn takes 6 ticks, during which you are not burning
 
 CLOSEST APPROACH (CPA)
@@ -705,7 +708,7 @@ EXAMPLES
   @tac launch 2           a salvo of two (FC track needed, weapons free)
   @tac pd on              before the missiles arrive, not after
   @ew decoy               one decoy
-  ask tac magazine        missiles and decoys left`
+  ask tac magazine        charged slugs, missiles left, PD state`
 
 const ewText = `
 WHAT EW HEARS
@@ -802,6 +805,9 @@ KEYS
   Up/Down      command history (when the menu is closed)
   PgUp/PgDn    scroll the log
   Enter        on an empty line: show all streaming text at once
+  Ctrl+F       swap the forecast in for the reports (small consoles)
+  Ctrl+L       clear the log
+  Ctrl+A/E/U   start of line / end of line / clear the line
   Esc          open the menu
   Ctrl+C       quit
 
@@ -831,6 +837,7 @@ that changed since your last command are highlighted.
 
 VIEWS THAT CAN GO IN A PANE
   show <panel>   status   log [...]   queue   doctrine [...]   whoami
+  jobs   links   xo   forecast (fc)
 
 PANE HISTORY
 Each pane remembers what it showed at every tick (up to 120). Step back
@@ -915,6 +922,7 @@ knows what the enemy will actually do; it projects its track.
 The TAG says who is behind each action:
   YOU     a direct order (yours, or one the captain relayed)
   JOB n   an objective you gave (manual objectives)
+  LINK    a standing link's cue (manual links)
   AUTO    an officer reacting on their posture (manual doctrine)
 The first line (XO) is the plain answer to "if I do nothing".
 

@@ -213,7 +213,7 @@ func (s *Shell) notFound(word string, r game.Role) error {
 		}
 		if r == game.Captain {
 			at := strings.ToLower(owners[0].owner().Short())
-			return fmt.Errorf("'%s' is a %s command. As captain: @%s %s ...", word, strings.Join(who, " or "), at, word)
+			return fmt.Errorf("'%s' is %s command. As captain: @%s %s ...", word, article(strings.Join(who, " or ")), at, word)
 		}
 		return fmt.Errorf("not your station: %s owns '%s'", strings.Join(who, " and "), word)
 	}
@@ -257,7 +257,13 @@ func (s *Shell) Exec(line string) Result {
 }
 
 func (s *Shell) execLine(line string, res *Result, depth int) {
-	for _, seg := range SplitCommands(line) {
+	segs := SplitCommands(line)
+	// "alias dark = @eng radiators stow; @ew emcon on" defines one alias
+	// with both commands, not an alias and a command.
+	if f := strings.Fields(line); len(f) > 2 && strings.EqualFold(f[0], "alias") && strings.Contains(line, "=") {
+		segs = []string{line}
+	}
+	for _, seg := range segs {
 		if res.Quit {
 			return
 		}
@@ -554,4 +560,12 @@ func orderCost(d *game.OrderDef) string {
 		return "time depends on the maneuver"
 	}
 	return fmt.Sprintf("%dt", d.Base)
+}
+
+// article prefixes "a" or "an": "an Engineering", "an EW", "a Helm".
+func article(w string) string {
+	if w != "" && strings.ContainsRune("AEIOUaeiou", rune(w[0])) {
+		return "an " + w
+	}
+	return "a " + w
 }

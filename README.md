@@ -1,12 +1,12 @@
 # Star Bridge
 
-Command a future naval starship from your terminal.
+Command a starship from your terminal.
 
-Star Bridge is a turn-based, text-driven bridge simulator. You play one bridge position: **Captain**, **Helm**, **Tactical**, **Engineering**, **Sensors** or **Electronic Warfare**. You run your station by typing commands into a shell-like prompt. Under the hood, a small physics simulation (vectors and orbits, the rocket equation, reactor and radiator heat flow, radar and jamming, Kalman-filtered tracks) decides what happens.
+Star Bridge is a turn-based, text-driven bridge simulator. You take one position on the bridge: **Captain**, **Helm**, **Tactical**, **Engineering**, **Sensors** or **Electronic Warfare**. You run it by typing commands at a shell-like prompt. Underneath, a small physics simulation decides what happens: orbits, the rocket equation, reactor and radiator heat, radar and jamming, and Kalman-filtered tracks.
 
-Time moves in discrete **ticks**, and every decision costs some. Stations can only do one thing at a time, information is never free, and each officer sees more of their own domain than the captain ever will. The captain's job is to synthesize conflicting reports into good decisions before the clock runs out.
+Time moves in discrete **ticks** of 10 seconds, and every decision costs some. Stations do one thing at a time, information is never free, and each officer sees more of their own domain than the captain ever will. The captain's job is to turn incomplete, conflicting reports into good decisions before the clock runs out.
 
-> **Status: early development (milestone M7).** Playable: the Picket Duty mission against a raider that fights back, as captain or any station. The captain commands by objectives given to piped stations (`sens | tac | helm attack`); officers react on their own. Panes, Tab completion and a full manual. An XO frames each decision with numbered options, and an always-on forecast shows what happens next tick (from our sensors only). Standing links (`link sens > tac`) wire stations together for the whole mission. Balance (M8) is next. See the [design document](docs/DESIGN.md) and its roadmap.
+> **Status: early development (milestone M7 of 10).** One mission, *Picket Duty*, is playable as captain or any station, against a raider that fights back. Balance is next. See the [roadmap](docs/DESIGN.md#10-roadmap).
 
 ## Install
 
@@ -21,31 +21,46 @@ Prebuilt binaries for Linux, macOS and Windows will be attached to [releases](ht
 ## Play
 
 ```sh
-starbridge                 # title menu: pick a role, read the manual
-starbridge --role eng      # skip the menu, play as engineering (capt, helm, tac, eng, sens, ew)
-starbridge --seed 4417     # replay a specific scenario seed
-starbridge --scenario sandbox   # training: the contact doesn't fight back
+starbridge                      # title menu: pick a scenario and a role, read the manual
+starbridge --role eng           # straight onto the bridge as Engineering (capt, helm, tac, eng, sens, ew)
+starbridge --seed 4417          # replay a specific scenario seed
+starbridge --scenario sandbox   # training run: the contact doesn't fight back
 starbridge --version
 ```
 
-At the prompt, type `help`. Commands can be abbreviated (`rad dep` = `radiators deploy`), chained with `;`, and completed with Tab. Time only advances when you `execute` (`x`): bare, it runs until something needs you; `execute -n 5` runs exactly 5 ticks.
+A terminal of at least 100×32 is recommended. At 110 columns or wider, the forecast sits beside the report board.
+
+### As captain
+
+You don't fly the ship. You give **objectives** to stations piped together, and your officers work out the details and talk to each other:
 
 ```
-CAPT T+000 ⟫ execute
-── executed 3 tick(s): warning from SENS. T+003 ──
-T+003 SENS: new contact C1, bearing 037, 283 km (±4.0 km).
-CAPT T+003 ⟫ @sens active on; @sens handoff
-CAPT: @sens active on, 1 tick.
-CAPT: @sens handoff queued (position 1, behind @sens active on).
-CAPT T+003 ⟫ ask eng ticks-to-critical reactor=90
-CAPT T+003 ⟫ @tac fire 2 ?
-fire 2: 1 tick (captain relays) + 1 tick at TAC
-  would be refused now: weapons are on HOLD (captain: roe free)
+CAPT T+002 ⟫ sens | ew find            Sensors and EW hunt together
+CAPT T+002 ⟫ sens | tac | helm attack  Sensors feeds fire control, Helm steadies for the shots
+CAPT T+002 ⟫ link ew > helm            a standing link: Helm jinks whenever EW warns
+CAPT T+002 ⟫ @tac roe free             weapons free
+CAPT T+002 ⟫ x                         execute: run until something needs you
 ```
 
-As captain you never see the station consoles: you read reports, ask questions and relay orders, and each of those costs you time. Station players get their full console with `show <panel>`.
+At each turn of the fight your **XO** stops the clock and offers options, each one made of real commands with a predicted outcome. Type the number to take it:
 
-A terminal of at least 100×32 is recommended.
+```
+T+014 XO: CLOSING C1 at 314 km, closing 820 m/s; hull 100%. Your call:
+T+014   1  Engage    @tac roe free; sens | tac | helm attack
+T+014                → missiles inside 250 km (in ~8 ticks); guns at Pk ≥ 40% inside ~80 km
+T+014   2  Evade     ew | helm evade
+T+014   3  Go dark   eng | ew | helm hide
+```
+
+An always-on **forecast** shows what happens at the end of the next tick. It lists what each station will do, tagged `YOU`, `JOB`, `LINK` or `AUTO` (an officer reacting on their own), and what we expect from the enemy, built only from our own sensors.
+
+### At a station
+
+Station players get their full console (`show <panel>`) and their station's own commands. Commands can be abbreviated, so at Engineering `rad dep` is `radiators deploy`. Chain them with `;` and complete them with Tab.
+
+### Help
+
+Type `help` at any prompt, `help <topic>` for anything specific, or `manual` for the in-game manual, which has worked examples on every page.
 
 ## Build from source
 
@@ -53,7 +68,7 @@ A terminal of at least 100×32 is recommended.
 git clone https://github.com/ashahide/star-bridge
 cd star-bridge
 make build      # ./bin/starbridge
-make test       # unit tests
+make test       # unit tests, with the race detector
 make run        # build and play
 ```
 
@@ -62,9 +77,9 @@ make run        # build and play
 ```
 cmd/starbridge/   entry point and flags
 internal/sim/     physics: vectors, per-tick update rules, Kalman tracks, ship models
-internal/game/    decision layer: roles, clock, orders, reports, doctrine
+internal/game/    decision layer: roles, clock, orders, reports, doctrine, objectives, XO
 internal/manual/  in-game manual chapters
-internal/shell/   command language: parser, registry, role authority
+internal/shell/   command language: parser, registry, completion, panes
 internal/ui/      Bubble Tea terminal interface
 docs/DESIGN.md    design document: mechanics, models, roadmap, decisions
 ```
@@ -73,6 +88,8 @@ docs/DESIGN.md    design document: mechanics, models, roadmap, decisions
 
 Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [design document](docs/DESIGN.md) first.
 
-## License
+## License and legal
 
-Apache License 2.0. See [LICENSE](LICENSE).
+Star Bridge is a personal, non-commercial project made for fun. It draws on naval science fiction broadly, and is not a recreation of, or affiliated with, any other work. See [LEGAL.md](LEGAL.md).
+
+The code is licensed under the Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

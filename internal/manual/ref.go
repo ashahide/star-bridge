@@ -10,7 +10,8 @@ import (
 )
 
 // Reference chapters are computed from the simulation's own spec and
-// constants, so they can never disagree with the game.
+// constants, so most of them cannot drift from the game. A few descriptive
+// lines (power loads, damage) are still hand-written: keep them in step.
 
 func row(name, value, note string) string {
 	if note == "" {

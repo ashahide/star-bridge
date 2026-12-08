@@ -1,0 +1,55 @@
+name: "🔴 Damage report (bug)"
+description: Something on the bridge is broken or behaves wrongly.
+title: "[bug] "
+labels: ["type: bug", "status: triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **DAMAGE REPORT.** Thanks for reporting! A seed and the commands you typed let anyone replay the exact encounter.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+      placeholder: "At T+025 I typed `@tac fire 2` and Tactical said ..."
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to replay it
+      description: Your command line (with `--seed`) and the commands you typed, in order.
+      render: console
+      placeholder: |
+        $ starbridge --role capt --seed 4417
+        CAPT T+000 ⟫ x
+        CAPT T+002 ⟫ sens | tac | helm attack
+    validations:
+      required: true
+  - type: dropdown
+    id: station
+    attributes:
+      label: Station
+      options: ["Captain", "Helm", "Tactical", "Engineering", "Sensors", "Electronic Warfare", "Menus / manual", "Not sure"]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `starbridge --version`
+      placeholder: "starbridge v0.7.0"
+    validations:
+      required: true
+  - type: input
+    id: terminal
+    attributes:
+      label: OS, terminal and size
+      placeholder: "Linux, kitty, 150×40"
+  - type: textarea
+    id: screen
+    attributes:
+      label: Screen
+      description: Paste the relevant part of the screen or log (a screenshot works too).
+      render: text

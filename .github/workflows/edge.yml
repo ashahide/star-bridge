@@ -1,12 +1,12 @@
-name: Snapshot
+name: Edge build
 
-# Every push to develop builds untagged binaries for every platform, so the
-# next release can be tried before it is cut. Download them from the run's
-# artifacts.
+# Every push to main builds untagged binaries for every platform, so what is
+# on main can be tried before the next release is tagged. Download them from
+# the run's artifacts.
 
 on:
   push:
-    branches: [develop]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   snapshot:
-    name: Snapshot build
+    name: Edge build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -33,7 +33,7 @@ jobs:
           args: release --snapshot --clean
       - uses: actions/upload-artifact@v4
         with:
-          name: starbridge-snapshot-${{ github.sha }}
+          name: starbridge-edge-${{ github.sha }}
           path: |
             dist/*.tar.gz
             dist/*.zip
@@ -42,7 +42,7 @@ jobs:
       - name: summary
         run: |
           {
-            echo "## ◆ Snapshot build"
+            echo "## ◆ Edge build from main"
             echo
             echo "Untagged binaries for \`${GITHUB_SHA::7}\` are in this run's **artifacts** (kept 14 days)."
             echo

@@ -1,12 +1,13 @@
 name: CI
 
-# Every push to main/develop and every pull request: lint, test on three
-# operating systems, check for known vulnerabilities, and make sure the
-# release config and the doc generators still work.
+# Two levels:
+#   quick (pull requests into develop): lint, and tests on Linux
+#   full  (pull requests into main, pushes to main): tests on Linux, macOS
+#         and Windows, govulncheck, and the wiki (published from main)
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -45,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON((github.ref == 'refs/heads/main' || github.base_ref == 'main' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -87,6 +88,7 @@ jobs:
 
   vulncheck:
     name: Vulnerabilities
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: golang/govulncheck-action@v1
@@ -97,7 +99,8 @@ jobs:
   wiki:
     name: Wiki
     # Builds the wiki pages (the game's menu, New game screen and manual,
-    # copied from the game) on every run; on main, publishes them.
+    # copied from the game) on the way to main; on main, publishes them.
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write

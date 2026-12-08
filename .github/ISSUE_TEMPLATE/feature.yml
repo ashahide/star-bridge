@@ -1,0 +1,27 @@
+name: "🔭 Request (idea or feature)"
+description: A new order, station ability, scenario, or anything else for the bridge.
+title: "[idea] "
+labels: ["type: idea", "status: triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **REQUEST TO THE CAPTAIN.** Ideas are welcome. Star Bridge's [design pillars](https://github.com/ashahide/star-bridge/blob/main/docs/DESIGN.md#design-pillars): every choice has a cost, information is a resource, stations have opinions, and the simulation stays legible.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What should the bridge be able to do?
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: What decision does it create?
+      description: What would a player have to weigh? What does it cost (time, heat, power, signature, fuel)?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options: ["Captain", "Helm", "Tactical", "Engineering", "Sensors", "Electronic Warfare", "Physics", "Scenarios", "Interface", "Manual / docs"]

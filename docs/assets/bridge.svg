@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1292" height="742" viewBox="0 0 1292 742" role="img" aria-label="starbridge --role capt --seed 3">
+<style>text{font-family:ui-monospace, &#34;JetBrains Mono&#34;, &#34;Cascadia Mono&#34;, &#34;DejaVu Sans Mono&#34;, Menlo, Consolas, monospace;font-size:14px;white-space:pre;dominant-baseline:text-before-edge}</style>
+<rect width="1292" height="742" rx="10" fill="#0a0f1e" stroke="#2f6f8f" stroke-width="1.5"/>
+<path d="M0 10a10 10 0 0 1 10-10h1272a10 10 0 0 1 10 10v20h-1292z" fill="#13203d"/>
+<circle cx="20" cy="15" r="6" fill="#ff6e6e"/>
+<circle cx="40" cy="15" r="6" fill="#ffb454"/>
+<circle cx="60" cy="15" r="6" fill="#8bd17c"/>
+<text x="646" y="7" fill="#4f5b85" text-anchor="middle">starbridge --role capt --seed 3</text>
+<rect x="16.0" y="46.0" width="143.3" height="17.5" fill="#5fd7ff"/>
+<rect x="158.8" y="46.0" width="353.3" height="17.5" fill="#13203d"/>
+<rect x="511.6" y="46.0" width="118.1" height="17.5" fill="#e0af68"/>
+<rect x="629.2" y="46.0" width="8.9" height="17.5" fill="#13203d"/>
+<rect x="637.6" y="46.0" width="118.1" height="17.5" fill="#ff6e6e"/>
+<rect x="755.2" y="46.0" width="521.3" height="17.5" fill="#13203d"/>
+<text x="24.4" y="46.0" fill="#0a0f1e" textLength="126.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">◢ STAR BRIDGE ◣</text>
+<text x="175.6" y="46.0" fill="#5fd7ff" textLength="319.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">ISV Meridian · PICKET DUTY · T+025/090</text>
+<text x="520.0" y="46.0" fill="#0a0f1e" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">ALERT YELLOW</text>
+<text x="646.0" y="46.0" fill="#0a0f1e" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">WEAPONS FREE</text>
+<text x="16.0" y="63.0" fill="#2f6f8f" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╭─◆</text>
+<text x="49.6" y="63.0" fill="#ffb454" textLength="126.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">STATION REPORTS</text>
+<text x="184.0" y="63.0" fill="#2f6f8f" textLength="512.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">─────────────────────────────────────────────────────────╮╭─◆</text>
+<text x="704.8" y="63.0" fill="#ffb454" textLength="319.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">FORECAST · end of T+026 · +2 more (fc)</text>
+<text x="1032.4" y="63.0" fill="#2f6f8f" textLength="243.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">────────────────────────────╮</text>
+<text x="16.0" y="80.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="80.0" fill="#c8d3f5" textLength="302.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">HELM T+024 ● Heading 212, 1.40 km/s.</text>
+<text x="662.8" y="80.0" fill="#2f6f8f" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">││</text>
+<text x="746.8" y="80.0" fill="#4f5b85" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">XO</text>
+<text x="788.8" y="80.0" fill="#5fd7ff" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Running: find (job 1), attack (job 2). Tactical fires at</text>
+<text x="1267.6" y="80.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="97.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="97.0" fill="#c8d3f5" textLength="445.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">TAC  T+024 ● FC track C1 ±104 m, est. Pk 1% per slug.</text>
+<text x="662.8" y="97.0" fill="#2f6f8f" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">││</text>
+<text x="788.8" y="97.0" fill="#5fd7ff" textLength="260.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Pk ≥ 40%; everyone else reacts.</text>
+<text x="1267.6" y="97.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="114.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="114.0" fill="#c8d3f5" textLength="411.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">ENG  T+024 ● Coolant 843 K (+3 K/t), reactor 40%.</text>
+<text x="662.8" y="114.0" fill="#2f6f8f" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">││</text>
+<text x="746.8" y="114.0" fill="#4f5b85" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">MSL</text>
+<text x="788.8" y="114.0" fill="#ff6e6e" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">2 missile(s) inbound, nearest 207 km, impact in ~7 ticks</text>
+<text x="1267.6" y="114.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="131.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="131.0" fill="#c8d3f5" textLength="369.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">SENS T+024 ▲ C1 bearing 238, 239 km, ±143 m.</text>
+<text x="662.8" y="131.0" fill="#2f6f8f" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">││</text>
+<text x="788.8" y="131.0" fill="#ff6e6e" textLength="218.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">(PD armed, 1 decoy(s) out)</text>
+<text x="1267.6" y="131.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="148.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="148.0" fill="#c8d3f5" textLength="361.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">EW   T+024 ▲ We are detectable to ~1839 km.</text>
+<text x="662.8" y="148.0" fill="#2f6f8f" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">││</text>
+<text x="746.8" y="148.0" fill="#4f5b85" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">C1</text>
+<text x="788.8" y="148.0" fill="#e0af68" textLength="361.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">~223 km next tick (closing 804 m/s; ±100 m)</text>
+<text x="1267.6" y="148.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="165.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="662.8" y="165.0" fill="#2f6f8f" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">││</text>
+<text x="746.8" y="165.0" fill="#4f5b85" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">C1</text>
+<text x="788.8" y="165.0" fill="#e0af68" textLength="168.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">is jamming our radar</text>
+<text x="1267.6" y="165.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="182.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="662.8" y="182.0" fill="#2f6f8f" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">││</text>
+<text x="746.8" y="182.0" fill="#4f5b85" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">C1</text>
+<text x="788.8" y="182.0" fill="#e0af68" textLength="352.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">inside 150 km (railgun range) in ~11 ticks</text>
+<text x="1267.6" y="182.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="199.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="662.8" y="199.0" fill="#2f6f8f" textLength="16.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">││</text>
+<text x="688.0" y="199.0" fill="#5fd7ff" textLength="42.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">JOB 2</text>
+<text x="746.8" y="199.0" fill="#4f5b85" textLength="33.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">HELM</text>
+<text x="788.8" y="199.0" fill="#c8d3f5" textLength="226.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">evasive on (done next tick)</text>
+<text x="1267.6" y="199.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="216.0" fill="#2f6f8f" textLength="1260.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╰────────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────╯</text>
+<text x="16.0" y="233.0" fill="#2f6f8f" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╭─◆</text>
+<text x="49.6" y="233.0" fill="#ffb454" textLength="84.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">BRIDGE LOG</text>
+<text x="142.0" y="233.0" fill="#2f6f8f" textLength="1134.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮</text>
+<text x="16.0" y="250.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="250.0" fill="#ff6e6e" textLength="588.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+014 XO: CLOSING C1 at 317 km, closing 800 m/s; hull 100%. Your call:</text>
+<text x="1267.6" y="250.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="267.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="267.0" fill="#8bd17c" textLength="302.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+014   1  Evade     ew | helm evade</text>
+<text x="1267.6" y="267.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="284.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="284.0" fill="#8bd17c" textLength="1066.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+014                → jinks on EW&#39;s warnings: their slugs mostly miss beyond ~100 km; ~0.4 t fuel per tick jinking (100% left)</text>
+<text x="1267.6" y="284.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="301.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="301.0" fill="#8bd17c" textLength="344.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+014   2  Go dark   eng | ew | helm hide</text>
+<text x="1267.6" y="301.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="318.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="318.0" fill="#8bd17c" textLength="1226.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+014                → seen to ~1754 km now, ~325 km dark (radiators take 2 ticks); heat clock ~50 ticks before we must vent; contact is at 317 km</text>
+<text x="1267.6" y="318.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="335.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="335.0" fill="#8bd17c" textLength="730.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+014   Type a number, your own orders, or x to carry on (forecast shows what happens).</text>
+<text x="1267.6" y="335.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="352.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="352.0" fill="#5fd7ff" textLength="117.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">CAPT T+014 ⟫ x</text>
+<text x="1267.6" y="352.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="369.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="369.0" fill="#c8d3f5" textLength="411.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">── executed 10 tick(s): 10 ticks passed. T+024 ──</text>
+<text x="1267.6" y="369.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="386.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="386.0" fill="#e0af68" textLength="201.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+018 EW: C1 is jamming.</text>
+<text x="1267.6" y="386.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="403.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="403.0" fill="#8bd17c" textLength="520.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+021 EW: C1 is tracking us to about ±326 m (estimate ×/÷1.3).</text>
+<text x="1267.6" y="403.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="420.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="420.0" fill="#8bd17c" textLength="294.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+023 TAC: missile away, target C1.</text>
+<text x="1267.6" y="420.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="437.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="437.0" fill="#8bd17c" textLength="294.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+023 TAC: missile away, target C1.</text>
+<text x="1267.6" y="437.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="454.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="454.0" fill="#5fd7ff" textLength="117.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">CAPT T+024 ⟫ x</text>
+<text x="1267.6" y="454.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="471.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="471.0" fill="#c8d3f5" textLength="420.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">── executed 1 tick(s): warning from SENS. T+025 ──</text>
+<text x="1267.6" y="471.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="488.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="488.0" fill="#ff6e6e" textLength="445.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+025 SENS: missile launch detected from C1, inbound!</text>
+<text x="1267.6" y="488.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="505.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="505.0" fill="#ff6e6e" textLength="445.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+025 SENS: missile launch detected from C1, inbound!</text>
+<text x="1267.6" y="505.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="522.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="522.0" fill="#8bd17c" textLength="210.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+025 EW: decoy deployed.</text>
+<text x="1267.6" y="522.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="539.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="539.0" fill="#ff6e6e" textLength="856.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+025 XO: ENGAGED C1 at 231 km, closing 804 m/s; 2 missile(s) inbound at 207 km; hull 100%. Your call:</text>
+<text x="1267.6" y="539.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="556.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="556.0" fill="#8bd17c" textLength="302.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+025   1  Evade     ew | helm evade</text>
+<text x="1267.6" y="556.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="573.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="573.0" fill="#8bd17c" textLength="1066.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+025                → jinks on EW&#39;s warnings: their slugs mostly miss beyond ~100 km; ~0.4 t fuel per tick jinking (100% left)</text>
+<text x="1267.6" y="573.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="590.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="590.0" fill="#8bd17c" textLength="344.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+025   2  Defend    posture ship defense</text>
+<text x="1267.6" y="590.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="607.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="607.0" fill="#8bd17c" textLength="663.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+025                → PD always armed, jam when targeted, jink when threatened</text>
+<text x="1267.6" y="607.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="624.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="624.0" fill="#8bd17c" textLength="730.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">T+025   Type a number, your own orders, or x to carry on (forecast shows what happens).</text>
+<text x="1267.6" y="624.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="641.0" fill="#2f6f8f" textLength="1260.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="16.0" y="658.0" fill="#2f6f8f" textLength="25.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╭─◆</text>
+<text x="49.6" y="658.0" fill="#ffb454" textLength="260.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">COMMAND · CAPTAIN · standing by</text>
+<text x="318.4" y="658.0" fill="#2f6f8f" textLength="957.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮</text>
+<rect x="142.0" y="675.0" width="8.9" height="17.5" fill="#ffb454"/>
+<text x="16.0" y="675.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="675.0" fill="#ffb454" textLength="100.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="bold">CAPT T+025 ⟫</text>
+<text x="1267.6" y="675.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="692.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="32.8" y="692.0" fill="#4f5b85" textLength="756.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">⏎ execute · Tab commands &amp; options · ↑↓ history · PgUp/PgDn log · help · manual · Esc menu</text>
+<text x="1267.6" y="692.0" fill="#2f6f8f" textLength="8.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">│</text>
+<text x="16.0" y="709.0" fill="#2f6f8f" textLength="1260.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+</svg>

@@ -13,7 +13,7 @@
 </div>
 
 ```text
-◢ STAR BRIDGE ◣  ISV Meridian · PICKET DUTY · T+014/090   ALERT YELLOW   WEAPONS FREE
+◢ STAR BRIDGE ◣  UEN Frontier · PICKET DUTY · T+014/090   ALERT YELLOW   WEAPONS FREE
 ```
 
 You take one position on a starship's bridge: **Captain**, **Helm**, **Tactical**, **Engineering**, **Sensors** or **Electronic Warfare**. You run it by typing commands at a shell-like prompt. Underneath, a small physics simulation decides what happens: orbits, the rocket equation, reactor and radiator heat, radar and jamming, and Kalman-filtered tracks.

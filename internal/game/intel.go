@@ -156,7 +156,7 @@ func (g *Game) analyzeContact(id int) (*contactAnalysis, error) {
 	rng := g.World.Rng
 	a := &contactAnalysis{
 		Tick:      g.Tick,
-		Class:     "warship, frigate class (drive and radiator profile match)",
+		Class:     "warship, " + Hive.Frigate().Designation() + " (drive and radiator profile match)",
 		CoolantT:  o.CoolantT + rng.NormFloat64()*40,
 		Radiators: o.RadiatorsDeployed,
 		Thrusting: o.ThrustFrac > 0.05,

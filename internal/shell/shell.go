@@ -327,6 +327,10 @@ func (s *Shell) run(words []string, res *Result) error {
 			return err
 		}
 	}
+	// "link sens > tac" is one argument, "sens>tac".
+	if (words[0] == "link" || words[0] == "unlink") && len(words) >= 2 {
+		words = []string{words[0], game.CanonLink(strings.Join(words[1:], ""))}
+	}
 	// "@eng reactor 60" is "order eng reactor 60".
 	if st, ok := strings.CutPrefix(words[0], "@"); ok {
 		if st == "" {
@@ -407,6 +411,13 @@ func argCandidates(s *Shell, d *game.OrderDef, words []string, i int) []string {
 			}
 			return out
 		}
+	}
+	if d.Verb == "unlink" && i == 0 {
+		out := []string{"all"}
+		for _, k := range s.Game.Links() {
+			out = append(out, k.Name())
+		}
+		return out
 	}
 	if d.Verb == "posture" && i == 1 && len(words) > 0 {
 		return postureNames(words[0])

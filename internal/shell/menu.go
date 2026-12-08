@@ -69,6 +69,17 @@ func (s *Shell) describe(words []string, c string) string {
 		}
 		return ""
 	}
+	if w := strings.ToLower(words[0]); len(words) == 1 && (w == "link" || w == "unlink") {
+		if c == "all" {
+			return "remove every standing link"
+		}
+		if d := game.LinkSummary(c); d != "" {
+			if w == "unlink" {
+				return "remove: " + d
+			}
+			return d
+		}
+	}
 	// Normalize "@eng x" and "order eng x" to (station, rest).
 	first := strings.ToLower(words[0])
 	station, rest := r, words[1:]

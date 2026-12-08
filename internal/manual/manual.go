@@ -27,6 +27,7 @@ func Chapters() []Chapter {
 		{Slug: "missions", Title: "Missions and the enemy", Lines: missionsChapter},
 		text("captain", "Commanding the ship", captainText),
 		text("xo", "The XO and the forecast", xoText),
+		text("links", "Standing links", linksText),
 		{Slug: "objectives", Title: "Objectives, pipelines and links", Lines: objectivesChapter},
 		text("reports", "Reading reports", reportsText),
 		{Slug: "doctrine", Title: "Crew doctrine and postures", Lines: doctrineChapter},

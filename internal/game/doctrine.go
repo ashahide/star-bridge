@@ -633,7 +633,11 @@ func (g *Game) runDoctrine() {
 			g.ruleJob = nil
 			continue
 		}
-		if !g.Autonomous(r) || st.current != nil || len(st.queue) > 0 {
+		if !g.Autonomous(r) {
+			g.cueLinks(r)
+			continue
+		}
+		if st.current != nil || len(st.queue) > 0 {
 			continue
 		}
 		pl := g.plan(r)
@@ -643,7 +647,7 @@ func (g *Game) runDoctrine() {
 			if pl.Job != nil {
 				jobID = pl.Job.ID
 			}
-			g.enqueue(&Order{Def: pl.Def, Args: pl.Args, Station: r, Issued: g.Tick, Started: -1, Auto: true, Job: jobID})
+			g.enqueue(&Order{Def: pl.Def, Args: pl.Args, Station: r, Issued: g.Tick, Started: -1, Auto: true, Job: jobID, Link: pl.LinkName != ""})
 			if pl.Job != nil && pl.Rule.Tell != "" {
 				g.tell(pl.Job, r, pl.Rule.Tell)
 			}
@@ -665,6 +669,8 @@ type Plan struct {
 	Def     *OrderDef // nil: nothing to do
 	Args    []Value
 	Blocked string // what they want but may not do
+	// LinkName is set when the chosen rule comes from standing links.
+	LinkName string
 }
 
 // plan evaluates station r's rules without acting (no side effects).
@@ -676,10 +682,19 @@ func (g *Game) plan(r Role) Plan {
 	p, _ := FindPosture(r, st.posture)
 	pl := Plan{Label: p.Name}
 	rules := p.Rules
+	nLink := 0
 	if job != nil {
 		pl.Label, pl.Job, rules = job.Objective.Name, job, g.jobRules(job, r)
+	} else if lr, names := g.linkRules(r); len(lr) > 0 {
+		// Standing links' cues come ahead of the posture.
+		nLink = len(lr)
+		pl.LinkName = strings.Join(names, ", ")
+		rules = append(lr, rules...)
 	}
-	for _, rule := range rules {
+	for i, rule := range rules {
+		if i == nLink {
+			pl.LinkName = ""
+		}
 		if !rule.holds(g) {
 			continue
 		}
@@ -697,8 +712,12 @@ func (g *Game) plan(r Role) Plan {
 			continue
 		}
 		pl.Rule, pl.Def, pl.Args = rule, d, v
-		break
+		if pl.LinkName != "" {
+			pl.Label = "link " + pl.LinkName
+		}
+		return pl
 	}
+	pl.LinkName = ""
 	return pl
 }
 

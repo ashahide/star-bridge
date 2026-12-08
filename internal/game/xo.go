@@ -175,14 +175,19 @@ func (g *Game) optionsFor(p Phase) []XOOption {
 	hide := XOOption{"Go dark", "eng | ew | helm hide", g.hideExpect()}
 	evade := XOOption{"Evade", "ew | helm evade", g.evadeExpect()}
 	attacking := g.running("attack") != nil
+	wire := XOOption{"Wire links", "link ew > sens; link sens > tac",
+		"standing for the mission, no job needed: Sensors hears with EW's bearings (passive ×2), fire control always has Sensors' track"}
+	wired := g.linked(EW, Sensors) && g.linked(Sensors, Tactical) || g.linked(EW, Helm)
 	switch p {
 	case PhaseSearch:
 		add(find, g.running("find") != nil)
+		add(wire, wired)
 		add(XOOption{"Radar", "@sens active on", fmt.Sprintf("radar sees a ship to ~240 km, but we can be seen to ~%s while it is on", fmtDist(g.detectAs(func(c *sim.Ship) { c.SensorsActive = true })))}, g.Ship.SensorsActive)
 		add(hide, g.running("hide") != nil)
 	case PhaseContact:
 		add(engage, attacking)
 		add(find, g.running("find") != nil)
+		add(wire, wired)
 		add(hide, g.running("hide") != nil)
 		add(XOOption{"Defend", "posture ship defense", "officers jink when threatened, keep PD armed and jam when targeted; nobody attacks"}, false)
 	case PhaseClosing:

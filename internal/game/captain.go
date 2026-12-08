@@ -66,6 +66,7 @@ func (g *Game) resolvePosture(target, name string) (map[Role]string, error) {
 }
 
 func captainOrders() {
+	linkOrders()
 	def(&OrderDef{
 		Verb: "posture", Role: Captain, Captain: true, Summary: "Set a station's doctrine posture, or the whole ship's (2 ticks)",
 		Args: []Arg{postureTarget, {Name: "posture", Free: true}},

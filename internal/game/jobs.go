@@ -393,16 +393,24 @@ func (g *Game) runLinks() {
 			g.Ship.SensorFusion = 2
 		}
 		if j.Has(Sensors) && j.Has(Tactical) {
-			id, tr := g.primaryContact()
-			fc := g.Ship.FCTrack
-			if tr != nil && (fc == nil || !fc.Valid || g.Ship.FCTarget != id || fc.PosSigma() > tr.PosSigma()*1.2) {
-				first := fc == nil || !fc.Valid || g.Ship.FCTarget != id
-				g.Ship.FCTrack, g.Ship.FCTarget = tr.Clone(), id
-				if first {
-					g.logf(Tactical, Info, "TAC: Sensors' track on %s feeding fire control, ±%s.", Designation(id), fmtDist(tr.PosSigma()))
-				}
-			}
+			g.feedFireControl()
 		}
+	}
+	g.standingData()
+}
+
+// feedFireControl gives Tactical Sensors' track when it is better (or
+// Tactical has none). Fed several ways in one tick, it acts once.
+func (g *Game) feedFireControl() {
+	id, tr := g.primaryContact()
+	fc := g.Ship.FCTrack
+	if tr == nil || fc != nil && fc.Valid && g.Ship.FCTarget == id && fc.PosSigma() <= tr.PosSigma()*1.2 {
+		return
+	}
+	first := fc == nil || !fc.Valid || g.Ship.FCTarget != id
+	g.Ship.FCTrack, g.Ship.FCTarget = tr.Clone(), id
+	if first {
+		g.logf(Tactical, Info, "TAC: Sensors' track on %s feeding fire control, ±%s.", Designation(id), fmtDist(tr.PosSigma()))
 	}
 }
 
@@ -471,6 +479,19 @@ func init() {
 		Fn: func(g *Game) float64 {
 			s := g.Ship
 			return b2f(s.FCTrack != nil && s.FCTrack.Valid && s.CapE >= 2*s.Spec.ShotEnergy && g.WeaponsFree && g.steadyPk() >= 0.4)
+		}}
+	metrics["tac-wants"] = metric{Label: "Tactical means to fire (fire order pending, or a player at Tactical)", Not: "Tactical not firing", Bool: true,
+		Fn: func(g *Game) float64 {
+			st := g.stations[Tactical]
+			if !g.Autonomous(Tactical) {
+				return 1
+			}
+			for _, o := range append([]*Order{st.current}, st.queue...) {
+				if o != nil && o.Def.Verb == "fire" {
+					return 1
+				}
+			}
+			return 0
 		}}
 	metrics["weapons-first"] = metric{Label: "weapons first on the bus", Not: "weapons not first on the bus", Bool: true,
 		Fn: func(g *Game) float64 { return b2f(g.Ship.Priority[0] == sim.LoadWeapons) }}

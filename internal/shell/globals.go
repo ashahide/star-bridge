@@ -96,6 +96,13 @@ func registerGlobals(s *Shell) {
 			}
 			return nil
 		}})
+	s.Register(&Command{View: true, Name: "links", Usage: "links",
+		Summary: "Standing links between stations (link sens > tac, unlink ...)", Run: func(c *Context) error {
+			for _, l := range c.Game.LinkLines() {
+				c.Print("%s", l)
+			}
+			return nil
+		}})
 	s.Register(&Command{View: true, Name: "xo", Usage: "xo",
 		Summary: "The XO's read: phase, situation, and your options (type the number to choose)", Run: func(c *Context) error {
 			for _, l := range c.Game.XOLines() {
@@ -141,7 +148,7 @@ func cmdHelp(c *Context) error {
 			}
 			return nil
 		}
-		if w == "task" || w == "pipe" || w == "pipeline" || w == "jobs" || w == "objective" || w == "objectives" || w == "|" {
+		if w == "task" || w == "link" || w == "links" || w == "unlink" || w == "pipe" || w == "pipeline" || w == "jobs" || w == "objective" || w == "objectives" || w == "|" {
 			objectiveHelp(c)
 			return nil
 		}
@@ -687,6 +694,13 @@ func objectiveHelp(c *Context) {
 	}
 	c.Print("")
 	c.Print("help <objective> shows each station's rules.  jobs  shows what is running.")
+	c.Print("")
+	c.Print("STANDING LINKS last until removed and work with or without a job.")
+	c.Print("Each station feeds one other and listens to one (1 tick to wire):")
+	for _, k := range game.LinkKinds() {
+		c.Print("  link %-10s %s", strings.Replace(k.Name(), ">", " > ", 1), k.Summary)
+	}
+	c.Print("  unlink sens > tac · unlink all · links")
 }
 
 // authorityOrder finds a captain's authority order filed under station r

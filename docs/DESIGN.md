@@ -521,7 +521,7 @@ docs/                  this document
 ## 9. Distribution
 
 - `go install github.com/ashahide/star-bridge/cmd/starbridge@latest`
-- GoReleaser for tagged releases: Linux/macOS/Windows binaries, with version via ldflags.
+- Every push to `main` is a release: the workflow tests, tags the version (named in the release PR title, otherwise the next patch) and GoReleaser publishes Linux/macOS/Windows binaries, with the version via ldflags.
 - GitHub Actions: `go vet`, `go test -race`, build matrix.
 - Pure Go, no cgo.
 

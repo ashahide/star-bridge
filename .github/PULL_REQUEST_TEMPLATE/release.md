@@ -2,7 +2,9 @@
 
 <!-- Open with: gh pr create --base main --head develop --template release.md -->
 
-**Version to tag after merge:** `v0.0.0`
+<!-- Title: "Release vX.Y.0: <headline>" for a feature release (bump X or Y).
+     Leave the version out of the title for a patch: main releases the
+     latest version with Z + 1 on its own. -->
 
 ### What's going out
 
@@ -21,7 +23,5 @@
 
 ### After merge
 
-1. `git checkout main && git pull`
-2. `git tag -a vX.Y.Z -m "Star Bridge vX.Y.Z: ..." && git push origin vX.Y.Z`
-3. The **Release** workflow tests and publishes the binaries; the **Wiki** job republishes the manual.
-4. Fast-forward `develop` to `main`.
+1. The **Release** workflow tests, tags the version, and publishes the binaries; the **Wiki** job republishes the manual.
+2. Bring `develop` up to `main` with a sync PR.

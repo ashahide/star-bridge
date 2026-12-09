@@ -11,7 +11,7 @@ Thanks for your interest! The game is early, so the [design document](docs/DESIG
 
 ## Branches
 
-- `main` holds released, stable work. Release tags (`v*`) are cut from it.
+- `main` holds released, stable work. Every push to it is tested, tagged and released (see CI/CD below).
 - `develop` is where work comes together. Open pull requests against `develop`.
 - Name feature branches after what they do, e.g. `m8-balance` or `fix-pane-resize`.
 
@@ -44,12 +44,18 @@ Checks get stricter on the way to `main`, and delivery only happens from `main`.
 | **CI** (quick) | pull requests into `develop` | gofmt, `go mod tidy`, vet, staticcheck and the GoReleaser config; tests on Linux with a coverage summary; govulncheck |
 | **CI** (full) | pull requests into `main`, pushes to `main` | the quick checks, plus tests on macOS and Windows, and the **wiki** built from the game (published on `main`) |
 | **CodeQL** | pull requests into and pushes to `develop` and `main`, weekly | code scanning, under Security → Code scanning |
-| **Edge build** | pushes to `main` | untagged binaries for every platform, in the run's artifacts |
-| **Release** | a `v*` tag on a commit in `main` | tests, then binaries for every platform published as a GitHub release |
+| **Release** | every push to `main` | tests, tags the next version, then compiles binaries for every platform and publishes them as a GitHub release |
 
 Dependabot opens monthly updates for Go modules and Actions against `develop`.
 
-To release: merge `develop` into `main`, then tag `main` (`git tag -a v0.8.0 -m "..."` and push the tag).
+Every merge into `main` is a release; nobody tags by hand. The version comes from the release PR's title:
+
+| PR title | Version |
+|---|---|
+| `Release v0.8.0: fleets` | v0.8.0, as named (a feature release bumps X or Y) |
+| anything else | the latest release with Z + 1, e.g. v0.7.2 → v0.7.3 |
+
+A named version must be newer than the latest release. The workflow can also be run by hand from Actions with a version.
 
 ## Adding a command
 

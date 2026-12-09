@@ -1,15 +1,29 @@
 name: Release
 
-# Pushing a version tag (v1.2.3) on a commit in main tests the tree, then
-# builds binaries for Linux, macOS and Windows and publishes them as a
-# GitHub release.
+# Every push to main is a release: test, pick the version, tag the commit,
+# compile for Linux, macOS and Windows, and publish a GitHub release.
+#
+# The version comes from the commit message, which for a merged pull request
+# carries its title:
+#   "Release vX.Y.Z: ..."   that version (bump X or Y for a feature release)
+#   anything else           the latest tag with Z + 1 (v0.7.2 -> v0.7.3)
+# A manual run may name a version instead.
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (vX.Y.Z); empty for the next patch"
+        required: false
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -22,18 +36,77 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: tag is on main
+
+      - name: version
+        id: version
+        env:
+          INPUT: ${{ github.event.inputs.version }}
         run: |
-          git fetch origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Release tags must point at a commit on main. Merge develop into main first, then tag main."
+          if git describe --exact-match --tags --match 'v*' HEAD >/dev/null 2>&1; then
+            echo "Already released as $(git describe --exact-match --tags --match 'v*' HEAD)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          latest=$(git tag --list 'v*.*.*' --sort=-v:refname | head -1)
+          latest=${latest:-v0.0.0}
+          named=$(git log -1 --format=%B | grep -oE 'Release v[0-9]+\.[0-9]+\.[0-9]+' | head -1 | cut -d' ' -f2 || true)
+          version=${INPUT:-$named}
+          if [ -z "$version" ]; then
+            IFS=. read -r x y z <<<"${latest#v}"
+            version="v$x.$y.$((z + 1))"
+            why="patch after $latest"
+          else
+            why="named in the release"
+          fi
+          if ! [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' is not a version (vX.Y.Z)."
             exit 1
           fi
+          if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
+            echo "::error::$version is already taken. Name a newer version in the release PR title."
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -1)" != "$version" ]; then
+            echo "::error::$version is older than the latest release, $latest."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing $version ($why)."
+
       - name: test
+        if: steps.version.outputs.skip != 'true'
         run: go test -race ./...
-      - uses: goreleaser/goreleaser-action@v7
+
+      - name: tag
+        if: steps.version.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" -m "Star Bridge $VERSION"
+          git push origin "$VERSION"
+
+      - name: compile and publish
+        if: steps.version.outputs.skip != 'true'
+        uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: summary
+        if: steps.version.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          {
+            echo "## ◆ Released $VERSION"
+            echo
+            echo "[Release page]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$VERSION)"
+            echo
+            echo '```'
+            ls -1 dist/*.tar.gz dist/*.zip | xargs -n1 basename
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
